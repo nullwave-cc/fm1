@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.5
+
+Still a beta: the top row of keys plays as the others do, the editor mutes and solos, and the manual is new, in
+English and Spanish.
+
+- **Pressure on the top keys.** Keys 21 to 27 from the left (the top row, read through its LED line, not a converter
+  of its own) send aftertouch and drive PRESSURE now; before, they never did.
+- **Velocity on the top keys.** A press there waits a few milliseconds for its reading, so it plays at the velocity
+  it landed with, never at the fallback of 100.
+- **Mute and solo from the editor.** The channel strips' M and S buttons mute and solo the FM-1's channels as GLO's
+  keys do (STATE ops 7 and 8, editor_cmds 70:3).
+- **A new manual**, at nullwave.cc/fm1/manual/ and in Spanish at /fm1/manual/es/: the FM-1 drawn beside each section,
+  lighting what to press, and quick answers for the common tasks.
+- The editor: PLAY stops while playing, a beat dot on each step, and the strips keep the channel you picked.
+
 ## 0.1.4
 
 0.1.4 is a beta: the sound engine rebuilt to stay inside the FM-1's time, the levels matched, and a new installer.
