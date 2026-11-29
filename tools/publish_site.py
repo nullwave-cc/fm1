@@ -238,6 +238,9 @@ def main():
         shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".DS_Store"))
         for f in dst.rglob("*.html"):
             html = rewrite(f.read_text(encoding="utf-8"), page)
+            up = "../" * (len(f.relative_to(dst).parts) - 1)   # (a page in a folder of its own: the manual's es/)
+            if up:
+                html = html.replace('"fm1-docs.css"', f'"{up}fm1-docs.css"').replace('"fm1-docs.js"', f'"{up}fm1-docs.js"')
             screens.update(re.findall(r'data-screens?="([^"]*)"', html))
             screens.update(m for s in re.findall(r'&quot;screen&quot;: &quot;([^&]*)&quot;', html) for m in [s])
             f.write_text(html, encoding="utf-8")
@@ -245,7 +248,7 @@ def main():
             for f in dst.rglob("*.html"):        # (their pictures and the docs' files: ?v=VERSION)
                 h = f.read_text(encoding="utf-8")
                 h = re.sub(r'(?<=["\s,])((?:img/|\./img/)[^\s",?]+)', lambda m: m.group(1) + "?v=" + version, h)
-                h = busted(h, version, ("fm1-docs.css", "fm1-docs.js"))
+                h = busted(h, version, ("fm1-docs.css", "fm1-docs.js", "../fm1-docs.css", "../fm1-docs.js"))
                 f.write_text(h, encoding="utf-8")
             for n in ("fm1-docs.css", "fm1-docs.js"):
                 shutil.copyfile(BUILT / "assets" / n, dst / n)

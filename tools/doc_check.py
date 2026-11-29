@@ -4,7 +4,9 @@
 """Does the manual name everything the firmware shows? Every page title a button opens, every knob label on a page,
 a layer or SETTINGS, and every sound parameter's label must appear in app/docs/MANUAL.md. And does the quick start
 (docs/QUICK-START.md) hold together: each control it lights is one the site's drawing knows, each screen one of the
-promo set's (docs/img/promo), each name in capitals one the manual explains. Prints what is wrong.
+promo set's (docs/img/promo), each name in capitals one the manual explains. And do the manuals agree: the Spanish one
+(MANUAL.es.md) names everything too, with the English one's sections and quick answers in the same order, each answer
+lighting controls the drawing knows and showing a screen of the promo set (tools/manual_page.py). Prints what is wrong.
 
     python3 tools/doc_check.py        (exit 1 if anything is missing)
 """
@@ -66,4 +68,43 @@ for w in sorted(set(re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", text)) - {"USB", "MIDI"
 for t in wrong:
     print(f"quick start: {t}")
 print(f"doc_check: the quick start, {len(wrong)} wrong")
-sys.exit(1 if missing or wrong else 0)
+
+# the manual in Spanish, and both manuals' quick answers (tools/manual_page.py): the Spanish names everything the
+# English does, with the same sections, groups and answers in the same order, each answer pressing the same controls
+# (ones the drawing knows) and showing the same screen (one of the promo set's)
+sys.path.insert(0, str(ROOT / "tools"))
+import manual_page as MP
+es_path = ROOT / "app" / "docs" / "MANUAL.es.md"
+bad = []
+if es_path.exists():
+    es = es_path.read_text()
+    bad += [f"not in the Spanish manual: {t!r} ({need[t]})" for t in sorted(need)
+            if not re.search(r"(?<![A-Z0-9])" + re.escape(t) + r"(?![A-Z0-9])", es)]
+    en_doc, es_doc = MP.parse(manual), MP.parse(es)
+
+    def shape(d):
+        return [(len(s["subs"]), sorted(s["flags"]), [[(it["press"], it["screen"]) for it in x["items"]] for x in s["subs"]])
+                for s in d["sections"]]
+    if shape(en_doc) != shape(es_doc):
+        for k, (a, b) in enumerate(zip(shape(en_doc), shape(es_doc))):
+            if a != b:
+                bad.append(f"the Spanish manual differs from the English in section {k + 1} "
+                           f"({en_doc['sections'][k]['title']!r} / {es_doc['sections'][k]['title']!r})")
+                break
+        else:
+            bad.append("the Spanish manual has another number of sections")
+else:
+    bad.append("no app/docs/MANUAL.es.md")
+    en_doc = MP.parse(manual)
+for s in en_doc["sections"]:
+    for x in s["subs"]:
+        for it in x["items"]:
+            for g in it["press"]:
+                bad += [f"answer {it['title']!r}: control {c!r}" for c in (y.strip() for y in g.split(",")) if c not in GROUPS]
+            sc = it["screen"]
+            if sc and not (ROOT / "docs" / "img" / "promo" / f"{sc}-dark.webp").exists():
+                bad.append(f"answer {it['title']!r}: screen {sc!r} (not in docs/img/promo)")
+for t in bad:
+    print(f"manual: {t}")
+print(f"doc_check: the manuals, {len(bad)} wrong")
+sys.exit(1 if missing or wrong or bad else 0)

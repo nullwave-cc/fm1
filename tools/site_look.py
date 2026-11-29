@@ -28,7 +28,8 @@ DESIGN = ROOT.parent / "site-redesign"
 VENDOR = ROOT / "assets" / "web"
 SHARED = {"style.css": "style.css", "device.js": "device.js"}
 SHARED.update({f"{n}-{t}.svg": f"assets/{n}-{t}.svg" for n in ("mark", "wordmark", "lockup") for t in ("dark", "light")})
-DOCS = ("guide", "manual")
+DOCS = ("guide",)               # (the manual is tools/manual_page.py's own page: MANUAL)
+MANUAL = "manual"
 
 # the drawings: (page, what they follow (a regex on the built page; "</main>": they end it), [(the parts lit, what to
 # hold, what it does)], the screen shown). Part names are device.js's: MASTER SELECT PRESETS ALGORITHM KNOB1-4 SCREEN
@@ -49,47 +50,6 @@ COMBOS = [
      "FM6_OPERATOR"),
     ("guide", r"<p><strong>SEQ\.</strong>.*?</p>",
      [("SEQ,KEYS,SELECT", "Hold SEQ", "The keys are the 16 steps of a bar; SELECT picks the bar.")], "SEQ_DRUMS"),
-    ("manual", r"<h2[^>]*>Installing, and going back to stock</h2>\s*<p>.*?</p>",
-     [("REC,SCREEN", "REC held at power-on", "The FM-1's update mode: the installer can write it again."),
-      ("HOME,SCREEN", "HOME held at power-on", "Every setting back to how it was installed; the songs stay."),
-      ("HOME,SELECT,KNOB1,PLAY STOP", "SETTINGS → SYSTEM 2, KNOB 1, hold PLAY",
-       "FACTORY RESET: nullwave as just installed.")], "INSTALLED"),
-    ("manual", r"<h2[^>]*>The screen</h2>\s*<ul>.*?</ul>",
-     [("OCT-,HOME", "SHIFT + HOME", "MAIN as PLAY (the wave, the chord named) or LOOP (four channels, their steps)."),
-      ("ALGORITHM", "ALGORITHM", "The channel PLAY shows and the keys play.")], "PLAY_FM6"),
-    ("manual", r"<h2[^>]*>SHIFT combinations</h2>\s*<div class=\"table\"[^>]*>.*?</div>",
-     [("OCT-,SAVE", "SHIFT + SAVE", "NAME: the selected channel's name."),
-      ("OCT-,GLO", "SHIFT + GLO", "The SETTINGS screen."),
-      ("OCT-,REC", "SHIFT + REC", "REC MODE: OVERDUB or REPLACE."),
-      ("OCT-,HOME", "SHIFT + HOME", "MAIN as PLAY or LOOP."),
-      ("OCT-,PLAY STOP", "SHIFT + PLAY", "HOLD: the keys latch their notes, for a drone."),
-      ("OCT-,OCT+", "OCT− + OCT+", "Octave 0.")], "MAIN_PLAYING"),
-    ("manual", r"<h2[^>]*>SETTINGS</h2>\s*<p>.*?</p>",
-     [("HOME", "Hold HOME", "The SETTINGS screen; SELECT its pages, HOME tapped the next group, held again out."),
-      ("HOME,SELECT,KNOB1,KNOB2,KNOB3,KNOB4", "SELECT, KNOB 1–4", "A page, its four rows: SYSTEM shows CPU and BATTERY.")],
-     "SET_SYSTEM"),
-    ("manual", r"<h2[^>]*>Keys, scales and chords</h2>\s*<p>.*?</p>",
-     [("SEL,KEYS", "Hold SEL + a key", "The song's root."),
-      ("SEL,KNOB1,KNOB2,KNOB3,KNOB4", "Hold SEL, KNOB 1–4", "CHORD, SCALE, KEYS, TRANSPOSE."),
-      ("KEYS", "A white key", "With CHORD on, a chord of the scale, named under the wave.")], "PLAY_CHORD"),
-    ("manual", r"<h2[^>]*>Punch-in effects \(FX held\)</h2>\s*<div class=\"table\"[^>]*>.*?</div>",
-     [("FX,KEYS", "Hold FX + keys", "27 punch-in effects while held; several stack."),
-      ("FX,OCT-,OCT+", "FX + OCT− / OCT+", "A reverb throw / an echo throw, while held.")], "LAYER_FX"),
-    ("manual", r"<h2[^>]*>Sequencer</h2>\s*<ul>.*?</ul>",
-     [("REC,KEYS", "REC, play", "Record on the channel while it plays; REC again stops."),
-      ("OCT-,REC", "SHIFT + REC", "OVERDUB ↔ REPLACE."),
-      ("SEQ,KEYS,SELECT", "Hold SEQ", "The keys are the bar's 16 steps; SELECT the bar."),
-      ("OCT-,PLAY STOP,KEYS", "SHIFT + PLAY, then keys", "HOLD: each note stays on; held over the loop while recording, a drone."),
-      ("EDIT,OCT-", "EDIT + OCT−", "Undo.")], "LOOP_MAIN"),
-    ("manual", r"<h2[^>]*>Scenes and songs</h2>\s*<p>.*?</p>",
-     [("SAVE,KEYS", "Hold SAVE + a key", "Launch that scene (held 1 s: what plays stored into it)."),
-      ("SAVE,SELECT,KEYS", "SAVE → CHAIN, then keys", "The song in order: A1 A2 A2 A1 A3."),
-      ("SAVE,KEYS,PLAY STOP", "SAVE + A#, play", "SONG REC: each scene you launch written into the order.")],
-     "SAVE_CHAIN"),
-    ("manual", r"<h2[^>]*>The buttons</h2>\s*<div class=\"table\"[^>]*>.*?</div>",
-     [("GLO,KEYS", "Hold GLO", "The mix layer: mutes, solos, fills, MIDI LEARN, tap tempo."),
-      ("EDIT,KEYS", "EDIT + the black keys", "OP1–OP6, PIT, GLO, MONO, POLY; on a kit, the drums' mutes."),
-      ("SAVE,KEYS", "Hold SAVE", "The scene layer: launch, chain and copy scenes.")], "LAYER_GLO"),
 ]
 
 CSS = """
@@ -932,6 +892,7 @@ def look(f, site, base, backup, version=""):
         return False
     kind = f.parent.name if f.parent != site else ""
     kind = "installer" if kind.startswith("installer") else kind
+    kind = MANUAL if kind == "es" and f.parent.parent.name == MANUAL else kind   # (the manual in Spanish)
     html = unstyle(html)
     for pat in (r'<header class="site">.*?</header>', r'<header class="nw-head">.*?</header>',
                 r'<h1 class="nw-logo">.*?</h1>', r'<div class="page" style="padding-bottom:0"><header class="top">.*?</header></div>'):
@@ -950,7 +911,7 @@ def look(f, site, base, backup, version=""):
                 main_ = re.sub(r' data-title="[^"]*"', "", main_)
                 html = html[:m.start()] + main_ + html[m.end():]
         css = CSS + DOC
-    elif kind == "quick-start":          # (tools/quick_start.py's: the site's pieces, its own few)
+    elif kind in ("quick-start", MANUAL):   # (tools/quick_start.py's and manual_page.py's: the site's pieces, their own)
         css = CSS
     else:
         css = CSS + app_tokens() + APP + PAGE_CSS.get(kind, "")
@@ -976,9 +937,6 @@ def look(f, site, base, backup, version=""):
             ins = ('<!--nw:hand--><section class="nw-hand"><div class="wrap"><div class="kicker">By hand</div>'
                    "<h2>When the installer can't reach the FM-1.</h2>" + ins + "</div></section><!--/nw:hand-->")
         html = html[:m.end()] + "\n" + ins + "\n" + html[m.end():]
-    if kind == "manual" and 'id="find-anything"' not in html:   # (the manual made to look things up in:
-        import manual_plus                                         # tools/manual_plus.py)
-        html = manual_plus.manual_plus(html, f)
     if kind in DOCS:
         html = srcsets(docnav(html), f)
     if kind == "installer" and f.parent.name == "installer":   # (the current one; the kept dev ones as they were)
@@ -989,7 +947,7 @@ def look(f, site, base, backup, version=""):
                             'firmware, with its screen, knobs, buttons and keys. Click or tap the panel, or play it from '
                             'the computer\'s keyboard.</p></div>', 1)
     html = html.replace("</body>", footer(base) + f'\n<script src="{base}assets/device.js"></script>\n'
-                        + (f'<script src="{base}assets/fm1-docs.js"></script>\n' if kind in DOCS else "") + "</body>", 1)
+                        + (f'<script src="{base}assets/fm1-docs.js"></script>\n' if kind in DOCS + (MANUAL,) else "") + "</body>", 1)
     head, body = html.split("<body", 1)
     f.write_text(links(head + "<body" + bold(wave(body)), base, backup), encoding="utf-8")
     return True
@@ -1015,6 +973,9 @@ def main(site, version, pkg, base="/fm1/"):
         if (site / "emulator").exists():
             shutil.rmtree(site / "emulator")
         (site / "emu").rename(site / "emulator")
+    if (ROOT / "app" / "docs" / "MANUAL.md").exists():   # (the manual's pages, in English and Spanish, first)
+        import manual_page
+        manual_page.main(site, version)
     backup = (site / "backup").is_dir()
     n = sum(look(f, site, base, backup, version) for f in sorted(site.rglob("*.html")))
     src = DESIGN if fresh else VENDOR.relative_to(ROOT)
