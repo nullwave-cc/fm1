@@ -1,6 +1,6 @@
 # nullwave fm1: quick start
 
-Nine steps from switching on to a song. Each step: what to press (`press:`, in order, the FM-1's controls as the
+Eleven steps from switching on to a song. Each step: what to press (`press:`, in order, the FM-1's controls as the
 site's drawing names them, device.js: the controls held together in a group, the groups in turn between `|`), the
 screen you get (`screen:`, a name of the promo set, docs/img/promo; `@splash` the boot logo), and two short lines.
 tools/quick_start.py builds the page (nullwave.cc/fm1/quick-start/); tools/doc_check.py checks it. The full reference
@@ -25,7 +25,14 @@ Turn **ALGORITHM** to pick one of the six channels, then play the keys. PLAY dra
 press: PRESETS | KNOB1,KNOB2,KNOB3,KNOB4
 screen: PLAY_ANALOG
 
-Turn **PRESETS** for another sound, from every instrument. KNOB 1–4 shape it as you play: the picture moves with them.
+Turn **PRESETS** for another sound, from every instrument. KNOB 1–4 shape it as you play: the picture moves with them. For a bigger sound, EDIT's VOICE page sets VCE to UNI (three voices, DTUNE apart) and VOICE 2's SPRD spreads them across the stereo; PITCH tunes the sound (OCT, SEMI, FINE).
+
+## Make it move: the LFO
+
+press: LFO | KNOB1,KNOB2,KNOB3,KNOB4 | LFO
+screen: LFO_WOBBLE
+
+Tap **LFO**: KNOB 1 PRESET picks a move (VIBRATO, TREMOLO, WOBBLE, SWEEP, AUTOPAN, S&H, DRIFT, GATE), RATE is how fast, DEPTH how far, DEST what it moves (pitch, cutoff, shape, amp, pan). The screen says what you hear and the picture moves with it. A preset is a start: tap LFO again for its SHAPE (WAVE, SYNC, RETRIG, PHASE) and turn anything; the name shows a * (WOBBLE*). Hold **OCT−** while you turn a knob for FINE, a tenth of a step at a time. Then LFO 2; hold LFO and turn SELECT for the ADVANCED pages and MOD 1–8.
 
 ## Scales and chords
 
@@ -40,6 +47,13 @@ press: REC | KEYS | REC | OCT-,REC
 screen: LOOP_MAIN
 
 Tap **REC**: the first note you play starts the loop, and REC again stops recording. SHIFT + REC switches OVERDUB (add) and REPLACE (a new take).
+
+## Record a knob's move
+
+press: PLAY STOP | SEQ,REC | KNOB1 | REC
+screen: LOOP_MAIN
+
+While the loop plays, hold **SEQ** and tap **REC** (MOTION RECORD), then turn a knob (a filter's CUT, say): only its move is recorded, your notes stay as they are, and it plays back with the loop, gliding. REC again leaves; SEQ's last page, MOTION, turns a move off or clears it.
 
 ## Drums
 

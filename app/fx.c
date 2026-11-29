@@ -25,69 +25,240 @@ static float fm_fmodf(float x, float y)  /* x mod y, y > 0 */
 static float frand(int32_t *st) { return (float)((int32_t)(noise32(st) >> 8) - 8388608) / 8388608.0f; }
 
 /* ------------------------------------------------------------------ LFO --- */
-static struct { float ph, sh, sh0, fade; uint32_t had; int32_t rnd; } lfo[NCH];
-typedef struct { int32_t pit16, cut, shp, amp_q15, lfo_q15; } chmod_t;   /* lfo_q15: the wave now (a mod source) */
-float synth_lfo_now(uint32_t ch, float *depth)   /* the graph view: the LFO's phase 0..1, its fade's depth now */
+/* two LFOs a channel: LFO 1 (the sound's: RATE .. POL, its fixed routes PIT FLT SHP AMP) and LFO 2 (synth_mod2_t's, a
+ * source for the slots), each MONO (one for the channel, from the first note of a phrase) or POLY (one a note, from
+ * its note), NOTE / FREE / ONE (a single cycle from the note, then held), a DELAY before it starts, its FADE in after
+ * that, SMOOTH (a glide on its output: S&H's steps rounded), its rate free (NORM 0.05..27 Hz as before, WIDE and LFO 2
+ * 0.01..200 Hz) or on the tempo (straight, dotted, triplet), moved by the slots (L1RT, L2RT: +-4 octaves) */
+typedef struct {                         /* an LFO's state: 32 bytes (72 of them for the notes) */
+    float ph, sh, sh0, out;
+    int32_t rnd;
+    uint16_t fade, dly, age;             /* fade, dly: blocks since the start (to 65535, ~47 s); age: its note's, low bits */
+    uint16_t run;                        /* blocks since its start (to 65535): where its picture's dot is */
+    uint8_t had, done;
+} lfost_t;
+typedef struct { float hz, phase, fade_s, delay_s, smooth; uint8_t wave, trig, pol, poly; } lfopar_t;
+static lfost_t lfo[NCH][2];              /* MONO: each channel's two */
+static lfost_t lfov[NCH][NVOICE][2];     /* POLY: each voice's two (2 KiB; RAM, the pool is the tighter) */
+typedef struct { int32_t pit16, cut, shp, amp_q15, lfo_q15, lfo2_q15; } chmod_t;   /* lfo*_q15: the waves now */
+static float lfo_time_s(uint32_t v) { return (1.0f + 4000.0f * fm_powf((float)v / 127.0f, 3.0f)) / 1000.0f; }
+float synth_lfo_now(uint32_t ch, float *depth)   /* the graph view: LFO 1's phase 0..1, its fade's depth now */
 {
     const sound_t *s = &snd[ch % NCH];
-    float fade_s = (1.0f + 4000.0f * fm_powf((float)s->lfo_fade / 127.0f, 3.0f)) / 1000.0f;
-    *depth = s->lfo_fade ? fm_minf(1.0f, lfo[ch % NCH].fade / fade_s) : 1.0f;
-    return lfo[ch % NCH].ph;
+    *depth = s->lfo_fade ? fm_minf(1.0f, (float)lfo[ch % NCH][0].fade * ((float)CTL / (float)FS) / lfo_time_s(s->lfo_fade))
+                         : 1.0f;
+    return lfo[ch % NCH][0].ph;
 }
-
-static void lfo_block(uint32_t ch, const sound_t *s, uint32_t voices, chmod_t *cm, int needed)
+static float lfo_show[NCH][2];           /* what each LFO gives now (MONO: its own; POLY: the newest note's), its graph */
+float synth_lfo_out(uint32_t ch, uint32_t which) { return lfo_show[ch % NCH][which & 1u]; }
+static float lfo_show_ph[NCH][2];        /* and its phase (MONO: its own; POLY: the newest note's), the graph's dot */
+float synth_lfo_phase(uint32_t ch, uint32_t which) { return lfo_show_ph[ch % NCH][which & 1u]; }
+static uint16_t lfo_show_run[NCH][2];    /* and its blocks since its start */
+static float lfo_show_hz[NCH][2];        /* and its rate then (0: ONESHOT held at its end) */
+#ifdef PLAT_HOST
+float synth_host_lfo_dmax[NCH];          /* (tests/zipper_test.py: LFO 1's largest move a block, since last read) */
+static float host_lfo_last[NCH];
+#endif
+float synth_lfo_since(uint32_t ch, uint32_t which)   /* the seconds since it started (its note's, its phrase's) */
 {
-    static const float SYNC_Q[11] = {0, 16, 8, 4, 2, 1, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f};
-    float hz, x, depth = 1.0f, fade_s;
-    memset(cm, 0, sizeof *cm);
-    cm->amp_q15 = 32767;
-    if (!s->lfo_pit && !s->lfo_flt && !s->lfo_shp && !s->lfo_amp && !needed)
-        return;                          /* (needed: a mod slot takes the LFO as its source) */
-    if (s->lfo_sync && s->lfo_sync <= 10u)
-        hz = (float)tempo10 / 600.0f / SYNC_Q[s->lfo_sync];
-    else
-        hz = 0.05f * fm_exp2f((float)s->lfo_rate / 14.0f);
-    if (voices && !lfo[ch].had) {        /* a new phrase: NOTE restarts it at its phase, the fade begins */
-        if (s->lfo_trig == 0u)
-            lfo[ch].ph = (float)s->lfo_phase / 128.0f;
-        lfo[ch].fade = 0.0f;
-    }
-    lfo[ch].had = voices;
-    lfo[ch].ph += hz * (float)CTL / (float)FS;
-    if (lfo[ch].ph >= 1.0f) {
-        lfo[ch].ph -= (float)(int32_t)lfo[ch].ph;
-        if (!lfo[ch].rnd)
-            lfo[ch].rnd = (int32_t)(ch * 977u + 12345u);
-        lfo[ch].sh0 = lfo[ch].sh;
-        lfo[ch].sh = frand(&lfo[ch].rnd);
-    }
-    switch (s->lfo_wave) {
-    case 1: x = lfo[ch].ph < 0.5f ? lfo[ch].ph * 4.0f - 1.0f : 3.0f - lfo[ch].ph * 4.0f; break;
-    case 2: x = lfo[ch].ph * 2.0f - 1.0f; break;
-    case 3: x = lfo[ch].ph < 0.5f ? 1.0f : -1.0f; break;
-    case 4: x = lfo[ch].sh; break;
+    return (float)lfo_show_run[ch % NCH][which & 1u] * ((float)CTL / (float)FS);
+}
+float synth_lfo2_now(uint32_t ch, float *depth)
+{
+    const synth_mod2_t *m = &smod2[ch % NCH];
+    *depth = m->l2_fade ? fm_minf(1.0f, (float)lfo[ch % NCH][1].fade * ((float)CTL / (float)FS) / lfo_time_s(m->l2_fade))
+                        : 1.0f;
+    return lfo[ch % NCH][1].ph;
+}
+/* a wave's value at phase ph (0..1); sh0, sh: the random values (S&H the newest, RND from one to the other) */
+static float lfo_wave_at(uint32_t wave, float ph, float sh0, float sh)
+{
+    switch (wave) {
+    case 1: return ph < 0.5f ? ph * 4.0f - 1.0f : 3.0f - ph * 4.0f;
+    case 2: return ph * 2.0f - 1.0f;
+    case 3: return ph < 0.5f ? 1.0f : -1.0f;
+    case 4: return sh;
     case 5: {                            /* RND: from the last random value to the new one, eased (a smooth wander) */
-        float e = lfo[ch].ph * lfo[ch].ph * (3.0f - 2.0f * lfo[ch].ph);
-        x = lfo[ch].sh0 + (lfo[ch].sh - lfo[ch].sh0) * e;
-        break;
+        float e = ph * ph * (3.0f - 2.0f * ph);
+        return sh0 + (sh - sh0) * e;
     }
-    default: x = (float)sine_i((uint32_t)(lfo[ch].ph * 4294967295.0f)) / 32768.0f; break;
+    case 6: return 1.0f - ph * 2.0f;     /* SAW-: falling */
+    case 7: return sh;                   /* DRIFT: the walk itself (lfo_step) */
+    default: return (float)sine_i((uint32_t)(ph * 4294967295.0f)) / 32768.0f;
     }
-    if (s->lfo_pol)
+}
+/* SYNC: a cycle's length in quarter notes, by the value (synth.c N_LSYNC: the values kept from release to release, the
+ * full set of 4/1 .. 1/64, straight, dotted (.) and triplet (T), the ones after 1/32T added at the end) */
+static const float SYNC_Q[NSYNC] = {0, 16, 8, 4, 2, 1, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f,
+                                    3.0f, 1.5f, 0.75f, 0.375f, 4.0f / 3.0f, 2.0f / 3.0f, 1.0f / 12.0f,
+                                    24.0f, 32.0f / 3.0f, 12.0f, 16.0f / 3.0f, 6.0f, 8.0f / 3.0f, 0.1875f, 0.0625f,
+                                    0.09375f, 1.0f / 24.0f};
+static uint32_t render_epoch;            /* (each render counted: a channel's values worked out once a render) */
+static void lfo_params_(uint32_t ch, uint32_t which, const sound_t *s, lfopar_t *p);
+static void lfo_params(uint32_t ch, uint32_t which, const sound_t *s, int32_t rate_mod, lfopar_t *p)
+{                                        /* (once a render a channel: its sound and its locks hold for the render; the
+                                          * slots' rate, a block's, on top) */
+    static uint32_t ep[NCH][2];
+    static lfopar_t pc[NCH][2];
+    if (ep[ch][which & 1u] != render_epoch + 1u) {
+        ep[ch][which & 1u] = render_epoch + 1u;
+        lfo_params_(ch, which, s, &pc[ch][which & 1u]);
+    }
+    *p = pc[ch][which & 1u];
+    if (rate_mod)                        /* (a slot on its rate: +-4 octaves) */
+        p->hz *= fm_exp2f((float)rate_mod * (4.0f / 32768.0f));
+}
+static void lfo_params_(uint32_t ch, uint32_t which, const sound_t *s, lfopar_t *p)
+{
+    const synth_mod2_t *m = &smod2[ch];
+    uint32_t sync, wide;
+    float rate;                          /* (with its tenths) */
+    if (!which) {
+        rate = (float)hr_of(ch, s, SP_LFO_RATE) * 0.1f, sync = s->lfo_sync, wide = m->l1_mode >> 1 & 1u;
+        p->wave = s->lfo_wave, p->trig = s->lfo_trig, p->pol = s->lfo_pol, p->poly = m->l1_mode & 1u;
+        p->phase = (float)s->lfo_phase / 128.0f;
+        p->fade_s = s->lfo_fade ? lfo_time_s(s->lfo_fade) : 0.0f;
+        p->delay_s = m->l1_delay ? lfo_time_s(m->l1_delay) : 0.0f;
+        p->smooth = m->l1_smooth ? 1.0f / (1.0f + (float)(m->l1_smooth * m->l1_smooth) * 0.03f) : 0.0f;
+    } else {
+        rate = (float)hr_of(ch, s, SP_L2_RATE) * 0.1f, sync = m->l2_sync, wide = 1u;
+        p->wave = m->l2_wm & 7u, p->trig = m->l2_wm >> 3 & 3u, p->pol = m->l2_wm >> 5 & 1u, p->poly = m->l2_wm >> 6 & 1u;
+        p->phase = (float)m->l2_phase / 128.0f;
+        p->fade_s = m->l2_fade ? lfo_time_s(m->l2_fade) : 0.0f;
+        p->delay_s = m->l2_delay ? lfo_time_s(m->l2_delay) : 0.0f;
+        p->smooth = m->l2_smooth ? 1.0f / (1.0f + (float)(m->l2_smooth * m->l2_smooth) * 0.03f) : 0.0f;
+    }
+    if (sync && sync < NSYNC)
+        p->hz = (float)tempo10 / 600.0f / SYNC_Q[sync];
+    else
+        p->hz = lfo_hz_of(wide, rate);
+}
+/* one block of an LFO: restarted (a new note or phrase) as its TRIG says; -> its value, -1..1 (0..1 UNI), faded */
+static float lfo_step_dt(lfost_t *st, const lfopar_t *p, int start, uint32_t seed, float dt);
+static float lfo_step(lfost_t *st, const lfopar_t *p, int start, uint32_t seed)
+{
+    return lfo_step_dt(st, p, start, seed, (float)CTL / (float)FS);
+}
+/* the LFO's picture (the graph): what it gives from a note's start, over the delay, the fade and two cycles after, n
+ * points, as the render would (its wave, its phase, its SLEW, BI or UNI; the random waves from a fixed seed); its
+ * length in seconds -> *span, where the delay and the fade end -> *d_end, *f_end */
+uint32_t synth_lfo_preview(uint32_t ch, uint32_t which, float *out, uint32_t n, float *span, float *d_end, float *f_end)
+{
+    lfopar_t p;
+    lfost_t st;
+    float t, dt, hz;
+    uint32_t i, k, steps;
+    ch %= NCH;
+    lfo_params_(ch, which & 1u, &snd[ch], &p);   /* (the uncached form: the main loop, not the render) */
+    hz = fm_maxf(p.hz, 0.02f);
+    {                                    /* the time shown after the delay and the fade: two cycles at least, on a scale
+                                          * of fours (1/16 s, 1/4 s, 1 s, 4 s ..), so a faster rate shows more cycles in
+                                          * the same time, up to eight */
+        float w = 0.0625f;
+        while (w < 2.0f / hz && w < 16.0f)
+            w *= 4.0f;
+        t = p.delay_s + p.fade_s + w;
+    }
+    t = fm_clampf(t, 0.01f, 24.0f);
+    steps = (n - 1u) * 4u;               /* (four steps a point: S&H's steps and the slew as the render has them; point k
+                                          * at k / (n - 1) of the time, the first at the note's start, the last at the end,
+                                          * as the picture's x is) */
+    dt = t / (float)(steps ? steps : 1u);
+    if (p.smooth > 0.0f)                 /* (SLEW: its share a block, at this step) */
+        p.smooth = 1.0f - fm_powf(1.0f - p.smooth, dt / ((float)CTL / (float)FS));
+    memset(&st, 0, sizeof st);
+    if (p.trig == 1u) {                  /* FREE: not restarted by a note, it ran on: the phase it had at this note's start */
+        float ph = lfo_show_ph[ch][which & 1u] - (float)lfo_show_run[ch][which & 1u] * ((float)CTL / (float)FS) * p.hz;
+        ph -= (float)(int32_t)ph;
+        st.ph = ph < 0.0f ? ph + 1.0f : ph;
+    }
+    out[0] = lfo_step_dt(&st, &p, 1, 4242u, 0.0f);   /* (its value at the start: no time gone) */
+    for (i = 0, k = 1; i < steps && k < n; i++) {
+        float x = lfo_step_dt(&st, &p, 0, 4242u, dt);
+        if (i % 4u == 3u)
+            out[k++] = x;
+    }
+    *span = t;
+    *d_end = p.delay_s;
+    *f_end = p.delay_s + p.fade_s;
+    return k;
+}
+static float lfo_step_dt(lfost_t *st, const lfopar_t *p, int start, uint32_t seed, float dt)
+{
+    float x, depth = 1.0f;
+    if (!st->rnd)
+        st->rnd = (int32_t)(seed * 977u + 12345u);
+    if (p->trig != 2u)                   /* (ONE's end let go once TRIG is something else) */
+        st->done = 0;
+    if (start) {                         /* NOTE and ONE: from its phase; every TRIG: the delay and the fade again */
+        if (p->trig != 1u) {
+            st->ph = p->phase;
+            st->done = 0;
+        }
+        st->fade = st->dly = 0;
+        st->run = 0;
+    }
+    st->run += st->run < 65535u;
+    if ((float)st->dly * dt < p->delay_s) {   /* DELAY: still, nothing yet */
+        st->dly++;
+        st->out += (0.0f - st->out) * 0.5f;
+        return st->out;
+    }
+    if (!st->done) {
+        st->ph += p->hz * dt;
+        if (st->ph >= 1.0f) {
+            if (p->trig == 2u) {         /* ONE: a single cycle, then held at its end */
+                st->ph = 0.9999f;
+                st->done = 1;
+            } else {
+                st->ph -= (float)(int32_t)st->ph;
+                st->sh0 = st->sh;
+                st->sh = frand(&st->rnd);
+            }
+        }
+    }
+    if (p->wave == 7u) {                 /* DRIFT: a slow random walk, its speed the rate, pulled back to the middle */
+        st->sh += frand(&st->rnd) * fm_minf(1.0f, p->hz * dt * 6.0f) - st->sh * fm_minf(0.2f, p->hz * dt * 0.5f);
+        st->sh = fm_clampf(st->sh, -1.0f, 1.0f);
+    }
+    x = lfo_wave_at(p->wave, st->ph, st->sh0, st->sh);
+    if (p->pol)
         x = (x + 1.0f) * 0.5f;
-    fade_s = (1.0f + 4000.0f * fm_powf((float)s->lfo_fade / 127.0f, 3.0f)) / 1000.0f;
-    if (s->lfo_fade) {
-        lfo[ch].fade += (float)CTL / (float)FS;
-        depth = fm_minf(1.0f, lfo[ch].fade / fade_s);
+    if (p->fade_s > 0.0f) {
+        st->fade += st->fade < 65535u;
+        depth = fm_minf(1.0f, (float)st->fade * dt / p->fade_s);
     }
     x *= depth;
-    cm->lfo_q15 = (int32_t)(x * 32767.0f);
-    cm->pit16 = (int32_t)(x * (float)s->lfo_pit * 192.0f / 63.0f);   /* 63: an octave */
-    cm->cut = (int32_t)(x * (float)s->lfo_flt * (float)(64 << 8) / 63.0f);
-    cm->shp = (int32_t)(x * (float)s->lfo_shp * (float)(64 << 8) / 63.0f);
+    if (p->smooth > 0.0f)                /* SMOOTH: a glide on the output, up to ~1 s */
+        st->out += (x - st->out) * p->smooth;   /* (p->smooth: the share a block, lfo_params) */
+    else
+        st->out = x;
+    return st->out;
+}
+/* LFO 1's fixed routes (LFO DEST) from its value x; g: its depth (a slot on LFO), Q15; mwv: the wheel's vibrato */
+static uint32_t ch_epoch[NCH];           /* (each channel's control blocks, counted: a value worked out once a block
+                                          * for the channel, not again for each of its voices) */
+static void lfo_routes(uint32_t ch, const sound_t *s, float x, int32_t g, uint32_t mwv, chmod_t *cm)
+{
+    static uint32_t ep[NCH];
+    static float dpit[NCH], dflt[NCH], dshp[NCH];
+    float xd = x * (float)g / 32768.0f, pit, flt, shp;
+    if (ep[ch] != ch_epoch[ch] + 1u) {   /* (the depths with their tenths: the channel's, once a block) */
+        ep[ch] = ch_epoch[ch] + 1u;
+        dpit[ch] = (float)hr_of(ch, s, SP_LFO_PIT) * 0.1f;
+        dflt[ch] = (float)hr_of(ch, s, SP_LFO_FLT) * 0.1f;
+        dshp[ch] = (float)hr_of(ch, s, SP_LFO_SHP) * 0.1f;
+    }
+    pit = dpit[ch], flt = dflt[ch], shp = dshp[ch];
+    cm->lfo_q15 = (int32_t)(xd * 32767.0f);
+    cm->pit16 = (int32_t)(xd * (pit * 192.0f / 63.0f + (float)mwv * 8.0f / 127.0f));   /* 63: an octave;
+                                                                                   * the wheel: +-0.5 semitone */
+    cm->cut = (int32_t)(xd * flt * (float)(64 << 8) / 63.0f);
+    cm->shp = (int32_t)(xd * shp * (float)(64 << 8) / 63.0f);
+    cm->amp_q15 = 32767;
     if (s->lfo_amp) {
         float a = (float)(s->lfo_amp < 0 ? -s->lfo_amp : s->lfo_amp) / 63.0f;
-        cm->amp_q15 = (int32_t)(32767.0f * (1.0f - a * (1.0f - x) * 0.5f));
+        cm->amp_q15 = (int32_t)(32767.0f * (1.0f - a * (1.0f - xd) * 0.5f));
     }
 }
 
@@ -107,7 +278,8 @@ static inline float fold(float x)
     return x;
 }
 
-static void channel_post(uint32_t ch, const sound_t *s, int32_t *buf)
+static float tpf_core[2];                /* (the slicer's place for the control block a core renders) */
+static void channel_post(uint32_t ch, const sound_t *s, int32_t *buf, uint32_t cr)
 {
     uint32_t i;
     float dg = 1.0f + (float)s->dst / 12.0f;
@@ -186,7 +358,7 @@ static void channel_post(uint32_t ch, const sound_t *s, int32_t *buf)
         uint32_t st = SLC_TICKS[s->slc_rate % 6u], pat = SLC_PAT[(s->slc_pat ? s->slc_pat - 1u : 0u) % 16u];
         float depth = (float)s->slc_depth / 127.0f, tps = beat_samples() / 96.0f;
         for (i = 0; i < CTL; i++) {
-            float pos = (float)tp_tick + tp_frac + (float)i / tps, inst;
+            float pos = (float)tp_tick + tpf_core[cr] + (float)i / tps, inst;
             uint32_t step = (uint32_t)(pos / (float)st), on = pat >> (step % 16u) & 1u;
             float phase = (pos - (float)step * (float)st) / (float)st, g;
             if (s->slc == 1u)
@@ -228,10 +400,11 @@ static uint32_t dust_hc;
 void synth_master_set(uint32_t id, int32_t v) { if (id < MST_N) mst[id] = (int16_t)v; }
 int32_t synth_master(uint32_t id) { return id < MST_N ? mst[id] : 0; }
 static void synth_duck_hit(void) { duck_env = 1.0f; }   /* a kick: DUCK pumps the other channels */
-static float duck_gain(uint32_t ch)
+static float duck_gain_v(uint32_t ch, float d)   /* (d: the DUCK's envelope for the block, as the render had it) */
 {
-    return snd[ch].engine == E_DRUM ? 1.0f : 1.0f - duck_env * (float)mst[MST_DUCK] / 127.0f * 0.85f;
+    return snd[ch].engine == E_DRUM ? 1.0f : 1.0f - d * (float)mst[MST_DUCK] / 127.0f * 0.85f;
 }
+static float duck_gain(uint32_t ch) { return duck_gain_v(ch, duck_env); }
 
 /* the chorus: two taps, left and right, swaying in opposite phase */
 static inline void chorus_tick(float in, float *l, float *r)
@@ -367,7 +540,7 @@ static void punch_idle(uint32_t n)       /* n silent samples: the ring written s
 /* one sample of the master, l and r in -1..1 (about) */
 static void punch_tick(float *l, float *r)
 {
-    float m = (*l + *r) * 0.5f, beat = beat_samples(), out_l = *l, out_r = *r;
+    float m = (*l + *r) * 0.5f, beat, out_l = *l, out_r = *r;
     uint32_t k, active = punch_mask;
     float step;
     if (!(pr_half ^= 1u)) {              /* the ring: every other sample */
@@ -378,6 +551,7 @@ static void punch_tick(float *l, float *r)
         pr_ac++;
         return;
     }
+    beat = beat_samples();               /* (only with a punch-in on: none of this on most samples) */
     step = 1.0f / (1.0f + (float)punch_fade * 1100.0f);
     for (k = 0; k < 27u; k++) {          /* each effect fades in and out */
         float target = (float)(active >> k & 1u);
@@ -572,15 +746,120 @@ static inline void dj_tick(float *l, float *r)
     }
 }
 
-/* the limiter: a gain that falls at once to keep the peak below the knee, and comes back in ~100 ms */
-static inline float limit_tick(float l, float r)
+/* the limiter, always on: a gain that falls at once to keep the peak at the ceiling (-1 dBFS; HEADPHONE SAFE -6
+ * dBFS), and comes back in ~100 ms. HEADPHONE SAFE adds a loudness limiter before it: the output's level as heard
+ * (K-weighted, ~0.4 s) held under a ceiling (-16 LUFS: a little over the matched sounds' level at MASTER half way), down in ~50 ms, back over ~1.5 s, so a sudden loud
+ * sound in headphones stays at a safe level whatever the volume was turned to */
+/* ITU-R BS.1770's K-weighting at 44.1 kHz (a high shelf, then a high-pass): a level as the ear weighs it, for the
+ * loudness HEADPHONE SAFE holds and the level the switch guard compares (synth.c sw_measure) */
+typedef struct { float s1, s2, h1, h2; } kw_t;
+static inline float kw_tick(kw_t *k, float x)
 {
-    float p = fm_maxf(l < 0 ? -l : l, r < 0 ? -r : r) * lim_g, lim = 0.95f;
+    float y = 1.5308412f * x + k->s1;    /* (transposed direct form II, the shelf) */
+    k->s1 = -2.6509800f * x + 1.6636551f * y + k->s2;
+    k->s2 = 1.1690791f * x - 0.7125954f * y;
+    x = y;
+    y = x + k->h1;                       /* (the high-pass: 1, -2, 1) */
+    k->h1 = -2.0f * x + 1.9891697f * y + k->h2;
+    k->h2 = x - 0.9891990f * y;
+    return y;
+}
+static kw_t hp_kw[2];
+static uint8_t hp_safe;
+static float hp_ms, hp_g = 1.0f;
+void synth_hp_safe(int on) { hp_safe = (uint8_t)(on != 0); }
+int synth_hp_safe_on(void) { return hp_safe; }
+#define HP_MS_CAP 0.02943f                /* (-16 LUFS: 10^((-16 + 0.691) / 10); the matched sounds are -19 at MASTER
+                                          * half way: HEADPHONE SAFE lets them play as they are a little over it, and
+                                          * holds anything louder about there, whatever MASTER says) */
+/* the switch guard (a sound changed on any channel: synth.c sw_gain calls out_switched): for ~3 s the output's
+ * loudness is held to at most 3 LU over what was heard before the change (its level over the last ~3 s), then let
+ * back up over ~2 s; so a much louder sound after a quiet one cannot jump at the ears, whatever made it louder */
+static float og_ms, og_fast, og_lt, og_ref, og_g = 1.0f, og_top;   /* (og_top: the loudest heard of late) */
+static float og_floor = 0.01468f;        /* (the level a matched sound gives at this MASTER: -19 LUFS half way, x MASTER's
+                                          * gain squared; synth_render sets it) */
+static uint32_t og_left;
+static uint8_t og_off;                   /* (the host's level tests: each sound as it is) */
+#ifdef PLAT_HOST
+uint32_t lim_n, lim_on;                  /* (the tests: samples, those the limiter turned down) */
+float lim_min = 1.0f;                    /* (its deepest) */
+#endif
+#ifdef PLAT_HOST
+float synth_host_og(int k) { return k == 0 ? og_g : k == 1 ? og_ref : k == 2 ? og_ms : k == 3 ? og_lt : (float)og_left; }
+int synth_host_denorm(void)              /* (the tests: the output stage's float states that are denormal now) */
+{
+    const float st[] = {og_ms, og_fast, og_lt, og_top, og_ref, hp_ms, hp_kw[0].s1, hp_kw[0].s2, hp_kw[0].h1, hp_kw[0].h2,
+                        hp_kw[1].s1, hp_kw[1].s2, hp_kw[1].h1, hp_kw[1].h2};
+    int n = 0;
+    for (unsigned i = 0; i < sizeof st / sizeof st[0]; i++)
+        n += st[i] != 0.0f && (st[i] < 0 ? -st[i] : st[i]) < 1.17549435e-38f;
+    return n;
+}
+#endif
+static void out_switched(void)
+{
+    if (og_off)
+        return;
+    og_ref = og_top > 1e-7f ? og_top : fm_maxf(og_lt, og_ms * og_g * og_g);   /* (what was heard of the sound just
+                                          * before: its loudest since it came, falling ~4 dB a second after) */
+    og_top = 0.0f;
+    og_left = og_ref > 1e-7f ? 3u * FS : 0u;
+}
+/* the output stage sample by sample: the output's level as heard measured (K-weighted, summed for the block), the
+ * guard's and HEADPHONE SAFE's gain (gb, the block's: out_block) applied, and the peak limiter */
+static float og_e;                       /* (this block's K-weighted energy, summed) */
+static float out_gb = 1.0f, out_gb0 = 1.0f;   /* (the guard's and HEADPHONE SAFE's gain: this block's, the last's) */
+static inline float limit_tick(float l, float r, float gb)
+{
+    float p, lim = hp_safe ? 0.501f : 0.891f, kl = kw_tick(&hp_kw[0], l), kr = kw_tick(&hp_kw[1], r);   /* (-6 dBFS,
+                                          * -1 dBFS; the output K-weighted) */
+    og_e += kl * kl + kr * kr;           /* (LUFS is 10 log10 of its mean, less 0.691) */
+    p = fm_maxf(l < 0 ? -l : l, r < 0 ? -r : r) * gb * lim_g;
     if (p > lim)
         lim_g *= lim / p;
     else
         lim_g += (1.0f - lim_g) * 0.0002f;
-    return lim_g;
+#ifdef PLAT_HOST
+    lim_n++;
+    lim_on += lim_g < 0.989f;            /* (more than 0.1 dB of gain reduction) */
+    lim_min = fm_minf(lim_min, lim_g);
+#endif
+    return lim_g * gb;
+}
+/* a block's end (n samples): the output's measures, the switch guard's and HEADPHONE SAFE's gains, once a block (a
+ * sample's rates times n: the same times), the next block glides to them */
+static void out_block(uint32_t n)
+{
+    float k = (float)n, e = og_e / k;
+    og_e = 0.0f;
+    og_ms += (e - og_ms) * (0.000057f * k);    /* (~0.4 s) */
+    og_fast += (e - og_fast) * (0.0023f * k);  /* (~10 ms: a loud start caught before it is heard long) */
+    if (og_ms > 1e-7f)
+        og_lt += (og_ms * og_g * og_g - og_lt) * (0.0000076f * k);   /* (~3 s, as heard) */
+    og_top = fm_maxf(og_top * (1.0f - 0.00002f * k), og_ms * og_g * og_g);   /* (the loudest of the last second or
+                                          * so: falls 1 dB in ~1.2 s) */
+    if (og_left) {
+        float now = fm_maxf(og_ms, og_fast), cap = fm_maxf(og_ref * 1.25f, og_floor * 2.5f);   /* (its level before
+                                          * the guard, the quick one too; +1 dB: what is heard over 400 ms, measured the
+                                          * ITU way, stays within 3; never under a matched sound's level +4 dB, so a sound
+                                          * picked after silence plays at once as loud as the factory ones, only a louder
+                                          * one is held) */
+        float want = now > cap ? fm_sqrtf(cap / now) : 1.0f;
+        og_left = og_left > n ? og_left - n : 0u;
+        og_g += (want - og_g) * (want < og_g ? 0.003f * k : 0.00002f * k);   /* (down in ~8 ms, up over ~1 s) */
+    } else
+        og_g += (1.0f - og_g) * (0.00003f * k);   /* (back up over ~1 s) */
+    if (hp_safe) {
+        float want;
+        hp_ms += (e * og_g * og_g - hp_ms) * (0.000057f * k);   /* (~0.4 s, as it leaves the guard) */
+        want = hp_ms > HP_MS_CAP ? fm_sqrtf(HP_MS_CAP / hp_ms) : 1.0f;
+        hp_g += (want - hp_g) * (want < hp_g ? 0.00045f * k : 0.000015f * k);   /* (~50 ms down, ~1.5 s up) */
+    } else
+        hp_g += (1.0f - hp_g) * (0.0001f * k);
+    og_g = fm_clampf(og_g, 0.0f, 1.0f);
+    hp_g = fm_clampf(hp_g, 0.0f, 1.0f);
+    out_gb0 = out_gb;
+    out_gb = og_g * hp_g;
 }
 
 /* ------------------------------------------------------- the graph view --- */

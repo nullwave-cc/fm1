@@ -119,6 +119,15 @@ def globals_(c):
     check("MIDI CH 1 to 9", c.set(0xF010, 9) == 9)
     c.set(0xF010, 1)
     check("CLOCK USB", c.set(0xF020, 1) == 1)
+    diag = [byid.get(0xF030 + k, {}) for k in range(7)]
+    check("the diagnostics, 0xF030..0xF036: group diag, read only", all(p.get("group") == "diag" and p.get("flags") & 1
+                                                                        for p in diag))
+    before = c.get([0xF035])[0xF035]
+    c.set(0xF005, 1)                     # (the octave: a setting, written 2 s later when the FM-1 is quiet)
+    c.link.run(3500)
+    c.set(0xF005, 0)
+    check("FLASH WRITES counts the settings' write", c.get([0xF035])[0xF035] >= before + 2)
+    check("STALLS reads (none on the host)", c.get([0xF030])[0xF030] == 0)
     return byid
 
 
@@ -138,6 +147,21 @@ def versions2(req):
     check("STEPS version 1 as before", r1[:3] == bytes([1, 0, 0]) and r1[7] == 3 and r1[8:] == r[12:])
 
 
+def motion(req):
+    """0x71 op 3, 4: a bar's locks, motion points among them (step, id, value, flags), written then read back"""
+    body = bytes([0, 7, 30 & 0xFF, 1, 8, 7, 0xF6, 1 | 4, 2, 17, 5, 0])   # (CUT 30 gliding, CUT -10 held, RES 5 a lock)
+    w = req(0x71, bytes([1, 4, 1, 0, 3]) + body)
+    check("STEPS op 4: channel 2's bar 1 locks written (3: two motion points, a step lock)",
+          w[1] == 0 and w[2] == 4 and w[3:5] == bytes([1, 0]) and w[7] == 3)
+    got = sorted(bytes(w[8 + 4 * i:12 + 4 * i]) for i in range(3))
+    check("STEPS op 3 reads them back, flags too", sorted(bytes(body[4 * i:4 * i + 4]) for i in range(3)) == got
+          and req(0x71, bytes([1, 3, 1, 0]))[7] == 3)
+    check("STEPS op 4: a parameter that cannot be locked: out of range",
+          req(0x71, bytes([1, 4, 1, 0, 1, 0, 120, 0, 1]))[1] == 3)
+    w = req(0x71, bytes([1, 4, 1, 0, 0]))
+    check("STEPS op 4 with none: the bar's locks gone", w[1] == 0 and w[7] == 0)
+
+
 def lanes(req):
     """0x73 op 3: a kit's lanes, its note and name each"""
     k = req(0x73, bytes([1, 3, 5]))
@@ -152,7 +176,7 @@ def main():
     for name, (cmd, body, want) in VECTORS.items():
         check(f"vector {name}: {want}", hexs(I.frame(cmd, body)) == want)
     host = ROOT / "app" / "build" / "host" / "nullwave_host"
-    link = C.ServeLink(f"{host} --serve")
+    link = C.ServeLink(f"{host} --serve {host.parent}")   # (its files, midi_out.txt, beside it: not in the repository)
     try:
         link.run(1800)
         c = C.Client(link)
@@ -221,7 +245,7 @@ def main():
         check("the song read back", so[3] == 3 and so[4] == 1 and so[6:9] == bytes([0, 2, 1]))
         # 0x73 PRESETS
         pr = req(0x73, bytes([1, 0, 13]))
-        check("PRESETS: SUPER's seven, SUPERSAW first", pr[3:5] == bytes([13, 7]) and pr[6:14] == b"SUPERSAW")
+        check("PRESETS: SUPER's ten, SUPERSAW first", pr[3:5] == bytes([13, 10]) and pr[6:14] == b"SUPERSAW")
         check("PRESETS: an engine past the last: out of range", req(0x73, bytes([1, 0, 40]))[1] == 3)
         us = req(0x73, bytes([1, 1, 0, 16]))
         check("PRESETS: user slots 1-16, empty", us[3:5] == bytes([0, 16]) and us[6] == 0 and len(us) == 5 + 16 * 19)
@@ -235,6 +259,7 @@ def main():
         globals_(c)
         versions2(req)
         lanes(req)
+        motion(req)
         check("bytes past what version 1 reads: ignored", req(0x70, bytes([1, 0, 9, 9, 9]))[1] == 0)
     finally:
         link.close()

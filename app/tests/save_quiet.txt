@@ -1,0 +1,21 @@
+# The FM-1's own saves (the settings, AUTOSAVE) wait for silence: a flash erase holds the sound and the keys' lights for
+# up to ~17 ms, so it never cuts a note or a tail (ui.c, app.c sound_quiet). A setting changed, a key held: no save
+# while it sounds; let go, the tail gone, then the save. Run by tests/run_tests.sh:
+#   app/build/host/nullwave_host app/tests/save_quiet.txt app/build/host
+wait 1800
+expect silent 1
+tap OCT+
+wait 30
+expect octave 1
+expect dirty 1
+key 8 down 100
+wait 4000
+expect silent 0
+expect dirty 1
+key 8 up
+wait 6000
+expect silent 1
+expect dirty 0
+tap OCT-
+wait 30
+expect octave 0

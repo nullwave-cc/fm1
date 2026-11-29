@@ -53,7 +53,17 @@ enum { SP_ATK, SP_REL, SP_FTYPE, SP_E0, SP_E1, SP_E2, SP_E3, SP_E4, SP_E5, SP_E6
        /* (after the engine's extras: kept apart from sound_t, in the channel's synth_mod_t, never locked) */
        SP_E2_ATK = SP_X0 + 16, SP_E2_DEC, SP_E2_SUS, SP_E2_REL,
        SP_M1_SRC, SP_M1_DST, SP_M1_AMT, SP_M2_SRC, SP_M2_DST, SP_M2_AMT, SP_M3_SRC, SP_M3_DST, SP_M3_AMT,
-       SP_M4_SRC, SP_M4_DST, SP_M4_AMT, SP_N };
+       SP_M4_SRC, SP_M4_DST, SP_M4_AMT,
+       /* (synth_mod2_t's: slots 5..8, each slot's VIA, LFO 2, LFO 1's more, the envelopes' curves) */
+       SP_M5_SRC, SP_M5_DST, SP_M5_AMT, SP_M6_SRC, SP_M6_DST, SP_M6_AMT, SP_M7_SRC, SP_M7_DST, SP_M7_AMT,
+       SP_M8_SRC, SP_M8_DST, SP_M8_AMT,
+       SP_M1_VIA, SP_M2_VIA, SP_M3_VIA, SP_M4_VIA, SP_M5_VIA, SP_M6_VIA, SP_M7_VIA, SP_M8_VIA,
+       SP_L2_RATE, SP_L2_WAVE, SP_L2_PHASE, SP_L2_FADE, SP_L2_SYNC, SP_L2_TRIG, SP_L2_POL, SP_L2_VOICE, SP_L2_DELAY,
+       SP_L2_SMOOTH,
+       SP_LFO_VOICE, SP_LFO_DELAY, SP_LFO_SMOOTH, SP_LFO_RANGE,
+       SP_ENV_CURVE, SP_E2_CURVE, SP_E2_LOOP,
+       SP_OCT, SP_SEMI, SP_FINE,          /* (the sound's own pitch: sound_t ext[13..15]) */
+       SP_TRIM, SP_N };                   /* (the sound's level trim, half dB: sound_t rsv[0]; the editor's and the packs') */
 #define SP_LOCKABLE(id) ((id) != SP_FTYPE && (id) != SP_MONO && (id) != SP_FLT && (id) != SP_INS && (id) != SP_SLC \
                          && (id) != SP_LFO_WAVE && (id) != SP_LFO_SYNC && (id) != SP_LFO_TRIG && (id) != SP_LFO_POL \
                          && ((id) < SP_ARP || (id) > SP_ARP_ORDER) && (id) < SP_X0)
@@ -62,21 +72,61 @@ enum { SP_ATK, SP_REL, SP_FTYPE, SP_E0, SP_E1, SP_E2, SP_E3, SP_E4, SP_E5, SP_E6
  * slots, each a source, a target and a bipolar amount. Saved as it is: new sources and targets go after the last */
 #define SYN_MODS 4
 #define SYN_MOD_VER 1
-enum { MS_OFF, MS_ENV, MS_ENV2, MS_LFO, MS_VEL, MS_PRS, MS_RND, MS_N };   /* ENV the volume's, PRS the key's pressure,
-                                                                         * RND a value each note */
-enum { MT_OFF, MT_CUT, MT_PIT, MT_SHP, MT_AMP, MT_PAN, MT_LFO, MT_N };   /* SHP: the engine's shape (PWM, the sync
-                                                                         * sweep, SUPER's morph), LFO: its depth */
+#define SYN_SLOTS 8                      /* the slots in all: synth_mod_t's 4, then synth_mod2_t's 4 */
+enum { MS_OFF, MS_ENV, MS_ENV2, MS_LFO, MS_VEL, MS_PRS, MS_RND, MS_LFO2, MS_MW, MS_KEY, MS_N };   /* ENV the volume's,
+                                         * PRS the key's pressure, RND a value each note, MW the mod wheel (CC 1), KEY
+                                         * the note (C4 the middle) */
+enum { MT_OFF, MT_CUT, MT_PIT, MT_SHP, MT_AMP, MT_PAN, MT_LFO, MT_LFO2, MT_L1RATE, MT_L2RATE, MT_FINE, MT_RES,
+       MT_DRIVE, MT_DLY, MT_REV, MT_GLIDE, MT_E1, MT_E2, MT_E3, MT_E4, MT_E5, MT_E6, MT_E7, MT_E8, MT_N };
+                                         /* SHP: the engine's shape (PWM, the sync sweep, SUPER's morph); LFO, LFO2:
+                                          * their depth; L1RATE, L2RATE: their rate (+-4 octaves); FINE: +-1 semitone;
+                                          * RES: the channel filter's; DRIVE, DLY, REV: the sends; E1..E8: EDIT 1, 2.
+                                          * From PAN on, the channel's (the newest voice's sum) */
+enum { MV_OFF, MV_VEL, MV_PRS, MV_MW, MV_N };   /* a slot's VIA: its amount times the velocity, the pressure, the wheel */
 typedef struct {
     uint8_t ver;                         /* SYN_MOD_VER */
     uint8_t e2[4];                       /* ENV 2: ATK DEC SUS REL, 0..127 */
     struct { uint8_t src, dst; int8_t amt; } m[SYN_MODS];   /* amt -64..63 */
     uint8_t rsv[3];
 } synth_mod_t;
+/* the rest of a channel's modulation (the song keeps it after its names, SONG_VER 6; a user preset in its last 24
+ * bytes): slots 5..8; each slot's VIA in its source byte's high four bits (slots 1..4 too); LFO 2; LFO 1's more; the
+ * envelopes' curves. A song or a preset from before it has none (synth_default_mod2: zero, LFO 2's RATE 40); a record
+ * with any byte out of its range (synth_mod2_ok) loads as that default too (docs/EDITOR-PROTOCOL.md) */
+typedef struct {
+    struct { uint8_t src, dst; int8_t amt; } m[4];   /* slots 5..8 */
+    uint8_t l2_rate, l2_wm;              /* LFO 2: RATE; WAVE (bits 0..2), TRIG (3..4), POL (5), VOICE (6) */
+    uint8_t l2_phase, l2_fade, l2_sync, l2_delay, l2_smooth;
+    uint8_t l1_delay, l1_smooth, l1_mode;   /* LFO 1's: DELAY, SMOOTH; VOICE (bit 0), RANGE WIDE (1), ENV 2 LOOP (2) */
+    int8_t env_curve, e2_curve;          /* the attack's (ENV) and ENV 2's curve, -64..63 (0 as before) */
+} synth_mod2_t;
+_Static_assert(sizeof(synth_mod2_t) == 24, "synth_mod2_t: a user preset's last 24 bytes");
+void synth_default_mod2(synth_mod2_t *m);
+int synth_mod2_ok(const synth_mod2_t *m);
+void synth_set_mod2(uint32_t ch, const synth_mod2_t *m);
+const synth_mod2_t *synth_mod2(uint32_t ch);
+void synth_modwheel(uint32_t ch, uint32_t v);   /* CC 1, 0..127: the source MW (and, with no slot on it, vibrato) */
+float synth_lfo2_now(uint32_t ch, float *depth);
+float synth_lfo_out(uint32_t ch, uint32_t which);   /* LFO 1 (0) or 2 (1): its value now, -1..1 (the graph) */   /* LFO 2's phase now and its depth (its graph) */
+float synth_lfo_since(uint32_t ch, uint32_t which);
+float synth_lfo_phase_at(uint32_t ch, uint32_t which, int32_t ahead_us, float *since);   /* its phase as heard ahead_us
+                                         * from now (and its time since its start) */
+uint32_t synth_audio_latency_us(void);  /* a render's end to its last sample heard */
+void synth_bench_start(void);            /* SETTINGS SYSTEM 3 BENCH: 60 s, silent, every channel busy */
+void synth_bench_tick(uint32_t now_ms);  /* (the main loop: its notes) */
+uint32_t synth_bench(uint32_t i);        /* 0 state (0 none, 1 running, 2 PASS, 3 FAIL), 1 slowest block (per mille), 2 late blocks, 3 seconds */
+uint32_t synth_ticks(void);             /* 24 a microsecond (the host: its simulated time) */   /* seconds since it started (its note's, its phrase's) */
+uint32_t synth_lfo_preview(uint32_t ch, uint32_t which, float *out, uint32_t n, float *span, float *d_end, float *f_end);
+float synth_lfo_phase(uint32_t ch, uint32_t which);   /* its phase now, 0..1 (POLY: the newest note's) */
 void synth_default_mod(synth_mod_t *m);
 int synth_mod_ok(const synth_mod_t *m);
 void synth_set_mod(uint32_t ch, const synth_mod_t *m);
 const synth_mod_t *synth_mod(uint32_t ch);
 int32_t synth_mod_now(uint32_t ch, uint32_t dst);
+int32_t synth_lock_now(uint32_t ch, uint32_t id);   /* the sequencer's lock on it now (0x7FFF: none) */
+#ifdef PLAT_HOST
+float synth_lfo_spread(uint32_t ch, uint32_t which);
+#endif
 int32_t synth_cut_mod(uint32_t ch);     /* the graph view: the newest voice's cutoff modulation now, << 8 (0 none) */   /* the screen: the sum the slots put on a target now, -32768..32767 */
 
 void synth_init(void);
@@ -123,6 +173,15 @@ int32_t synth_key_note(uint32_t ch, uint32_t k);   /* the note key k plays if th
 int32_t synth_param(uint32_t ch, uint32_t id);
 void synth_param_set(uint32_t ch, uint32_t id, int32_t v);   /* held to its range */
 void synth_param_turn(uint32_t ch, uint32_t id, int32_t d);  /* d detents (a wide range moves more) */
+/* the fine values: tenths of a step for the continuous parameters that have them (synth.c FINE_ID), kept with the
+ * sound (docs/EDITOR-PROTOCOL.md 0x77) */
+int synth_param_fine(uint32_t ch, uint32_t id);              /* 1: it has tenths */
+int32_t synth_sync_step(int32_t v, int32_t d);   /* SYNC's value d steps on, slow to fast (4/1. .. 1/64T) */
+void synth_text_fine(int on);     /* synth_param_text_hr: the decimal shown at .0 too (OCT- held) */
+int32_t synth_param_hr(uint32_t ch, uint32_t id);            /* value x 10 + its tenths */
+void synth_param_set_hr(uint32_t ch, uint32_t id, int32_t h);
+void synth_param_turn_fine(uint32_t ch, uint32_t id, int32_t d);   /* a tenth a detent (else one step) */
+void synth_param_text_hr(uint32_t ch, uint32_t id, int32_t h, char *out);   /* h (tenths) in its units, <= 7 chars */
 void synth_param_range(uint32_t ch, uint32_t id, int32_t *lo, int32_t *hi);
 const char *synth_param_label(uint32_t ch, uint32_t id);
 const char *const *synth_param_names(uint32_t ch, uint32_t id);   /* an enum's labels, 0 a number */
@@ -159,6 +218,7 @@ void synth_budget_reset(void);
 void synth_protect(uint32_t ch, uint32_t note, int on);   /* a note held on purpose (a drone, HOLD): shed last */
 uint32_t synth_budget_used(void);
 uint32_t synth_budget_sheds(void);
+uint32_t synth_silent_blocks(void);      /* the whole renders in a row found silent (no voice, the effects' tails gone) */
 uint32_t synth_quiet_pct(void);          /* the render's silent blocks since the last call, % (nothing rendered) */                  /* the render near its time: the oldest voice let go fast */
 void synth_lowcut(int on);               /* MENU AUDIO LOWCUT: the lows out while the speaker plays */
 void synth_scope_ch(uint32_t ch);
@@ -180,7 +240,9 @@ void synth_fx_text(uint32_t id, char *out);
 int32_t synth_fx_pos(uint32_t id);      /* 0..255 */
 void synth_tempo(uint32_t bpm10);       /* the delay's time follows it */
 void synth_click(uint32_t accent);      /* the metronome's tick (accent: the bar's first) */
-void synth_tune(int32_t cents);         /* the whole FM-1's tuning, -50..+50 cents */
+void synth_tune(int32_t cents);
+void synth_hp_safe(int on);              /* HEADPHONE SAFE: a lower ceiling and a loudness limiter on the output */
+int synth_hp_safe_on(void);         /* the whole FM-1's tuning, -50..+50 cents */
 void synth_bend(uint32_t ch, int32_t v, uint32_t range);   /* pitch bend, v -8192..8191, range in semitones */
 
 /* the master's values (GLO MASTER, TEXTURE, FX REV/CHO's chorus) */

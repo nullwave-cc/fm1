@@ -1,0 +1,96 @@
+# FINE (ui.c, synth.c FINE_ID): OCT- held while a knob turns moves a value a tenth of a step, shown with its decimal and
+# its unit; the tenths are kept in the bytes a sound had spare (a song, a scene, a user preset keep them); a sound from
+# before has none there, so its values are exactly as they were. Run by tests/run_tests.sh:
+#   app/build/host/nullwave_host app/tests/fine.txt app/build/host
+wait 1800
+# channel 1 (ANALOG): its whole values, no tenths (as every sound from before)
+expect hr:16 1270
+expect hr:0 40
+expect hr:9 100
+# FX > FILTER: LP; CUT a tenth at a time (OCT- held), in Hz; the octave stays
+tap FX
+wait 30
+turn SELECT 1
+wait 30
+turn K2 1
+wait 30
+press OCT-
+wait 30
+turn K3 -3
+wait 30
+expect hr:16 1267
+expect sp:16 126
+expect kntext:3=15.8K 1
+turn K4 1
+wait 30
+expect hr:17 1
+expect kntext:4=0.1 1
+release OCT-
+wait 30
+expect octave 0
+# a whole turn after: two steps, the tenths kept
+turn K3 -1
+wait 30
+expect hr:16 1247
+# ENV: ATK in ms, a tenth of a step (1 ms .. 4 s, its cube)
+tap ENV
+wait 30
+press OCT-
+wait 30
+turn K1 5
+wait 30
+expect hr:0 45
+expect kntext:1=1.2MS 1
+release OCT-
+wait 30
+turn K1 20
+wait 30
+expect hr:0 445
+expect kntext:1=173MS 1
+# PITCH: FINE in cents, a tenth of a cent
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+wait 30
+expect page 56
+press OCT-
+wait 30
+turn K3 -7
+wait 30
+expect hr:132 -7
+expect kntext:3=-0.7CT 1
+release OCT-
+wait 30
+# kept with the song: saved, a new power-on, loaded: the same tenths
+expect song_save:3 0
+reboot
+wait 1800
+expect song_load:3 0
+wait 100
+expect hr:16 1247
+expect hr:17 1
+expect hr:0 445
+expect hr:132 -7
+# and with a user preset: saved, the sound changed, loaded again
+expect user_save:5 1
+turn PRESET 1
+wait 300
+expect hr:16 1270
+expect user_load:5 1
+wait 100
+expect hr:16 1247
+expect hr:0 445
+expect hr:132 -7
+# a parameter with no tenths (SUS, at 100): OCT- held, one step a detent (a whole turn moves two)
+tap ENV
+wait 30
+press OCT-
+wait 30
+turn K3 -1
+wait 30
+release OCT-
+wait 30
+expect sp:12 99

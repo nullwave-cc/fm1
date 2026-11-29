@@ -18,6 +18,7 @@
 void app_sysex_byte(uint8_t b);
 #define APP_OVERLOAD                     /* app_overload: the render ran late (the screen says so) */
 void app_overload(void);
+int app_midi_holds(uint32_t ch, uint32_t note);   /* a MIDI keyboard holds this note now */
 void app_splash(void);
 #define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h) */
 #define APP_BLE_AT_BOOT (!nullwave_ble_off())   /* Bluetooth at power-on: as the player left it (REC held) */
@@ -49,8 +50,12 @@ int app_file_delete(uint32_t i);
  * before XXXX; another FM-1 scanning keeps 16 of a name: "nullwave FM-1 A1") */
 #define BLE_DEVICE_NAME "nullwave FM-1"
 #define BLE_NAME_SEP " "
-#define APP_COMPANION_EXTRAS "editor=nullwave/3;editor_cmds=70:2,71:2,72:1,73:1,74:1,75:1,76:1"   /* 3: the views 0x70..0x73
-                                         * with the follow 0x74..0x76, each command:its version (docs/EDITOR-PROTOCOL.md) */
+#define APP_COMPANION_EXTRAS "editor=nullwave/3;editor_mod=4;editor_cmds=70:2,71:2,72:1,73:1,74:1,75:1,76:1,77:1"
+                                         /* editor=nullwave/3: the views 0x70..0x73 with the follow 0x74..0x76; it goes
+                                          * up only for a change an older editor would misread. editor_mod=2: the
+                                          * modulation's additions to 0x62 (LFO 2, eight slots with VIA, the curves:
+                                          * new ids an older editor lists as it finds them); 3: motion (0x71 op 3, 4); 4: OCT, SEMI, FINE (0x62); editor_cmds: each command
+                                          * with its version (docs/EDITOR-PROTOCOL.md) */
 #define APP_USB_CMD                      /* app_usb_cmd: 0x74 FOCUS from the editor (the update's framing) */
 void app_usb_cmd(const uint8_t *d, uint32_t n);
 #define APP_SYSEX                        /* app_sysex: the same frames as the host simulator hands them; and
@@ -62,7 +67,7 @@ int app_update_begin(void);
 #define APP_BOOT                         /* app_boot: HOME held at power-on, the settings to their defaults (songs kept) */
 void app_boot(void);
 #define APP_PARAMS
-#define APP_PARAM_MAX 80                /* (57 the channel's, 17 the FM-1's own: room for more) */
+#define APP_PARAM_MAX 128               /* (94 the channel's, 3, 17 the FM-1's own, 7 diagnostics: room for more) */
 int app_param(uint32_t i, plat_param_t *p);
 const char *app_param_group(uint32_t g);
 int32_t app_param_get(uint32_t i);

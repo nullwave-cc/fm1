@@ -15,6 +15,9 @@
  * s[2] the loss filter, s[3] the exciter's low-pass; ph[0] the exciter's age (samples), ph[1] the noise, ph[2] the
  * modal exciter's low-pass. Floats kept as their bits. */
 #define PHYS_LINE 1024u
+#define PHYS_GAIN 8.0f                   /* (its voices' level, +18 dB: they peaked ~35 dB under the voice's full scale, so
+                                          * the matched loudness came from a big trim after; raised here, their own steps
+                                          * are finer against it: tests/loudness_test.py) */
 static int16_t phys_line[NPART][3][PHYS_LINE] PLAT_POOL;
 static int16_t phys_symp[NPART][2][PHYS_LINE] PLAT_POOL;   /* SYMP: two sympathetic strings a channel */
 static uint32_t phys_symp_w[NPART][2];
@@ -69,9 +72,10 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         float len = fm_clampf(phys_fs() / fm_maxf(f0, 20.0f), 4.0f, (float)PHYS_LINE - 2.0f);
         float fb = 0.990f + damp * 0.0098f - (1.0f - brit) * 0.004f, loss = 0.25f + brit * 0.5f, xlp = 0.0f;
         uint32_t w = (uint32_t)v->s[0] % PHYS_LINE;
-        float sl;
+        float sl, dcs;
         memcpy(&sl, &v->s[2], sizeof sl);
         memcpy(&xlp, &v->s[3], sizeof xlp);
+        memcpy(&dcs, &v->s[4], sizeof dcs);
         for (i = 0; i < n; i++) {
             float rp = (float)w - len, frac, a, b, y, x;
             uint32_t r0;
@@ -90,7 +94,10 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
                 x *= 1.0f;
             else if (v->ph[0] < (uint32_t)len + 2u)
                 x *= -0.5f;
-            line[w] = (int16_t)fm_clampf((sl * fb + x * 0.5f) * 16384.0f, -32767.0f, 32767.0f);
+            dcs += (sl - dcs) * 0.0015f;                 /* (the loop's DC taken out, ~10 Hz: the pluck's impulse
+                                          * left the string a DC it kept for seconds, a step of up to -5 dBFS at
+                                          * each note and when it ended, heard as a click) */
+            line[w] = (int16_t)fm_clampf(((sl - dcs) * fb + x * 0.5f) * 16384.0f, -32767.0f, 32767.0f);
             w = (w + 1u) % PHYS_LINE;
             if (model == PM_SYMP && vk == 0u) {          /* the sympathetic strings: fed by this one, a chord above */
                 static const float CHORD[8][2] = {{2.0f, 3.0f}, {1.5f, 2.0f}, {1.25f, 1.5f}, {1.2f, 1.5f},
@@ -115,11 +122,13 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
                         y = y + bow * 0.3f * (y > 0.3f ? y - 0.3f : y < -0.3f ? y + 0.3f : 0.0f);
                 }
             }
-            out[i] += voice_amp((int32_t)fm_clampf(y * 30000.0f, -32767.0f, 32767.0f), m, i);
+            out[i] += voice_amp((int32_t)(32000.0f * fm_tanhf(y * (30000.0f * PHYS_GAIN / 32000.0f))), m, i);   /* (a
+                                          * soft top: a pluck's first peak was clipped flat, a click at every note) */
         }
         v->s[0] = (int32_t)w;
         memcpy(&v->s[2], &sl, sizeof sl);
         memcpy(&v->s[3], &xlp, sizeof xlp);
+        memcpy(&v->s[4], &dcs, sizeof dcs);
         return;
     }
     {   /* MODAL, MEMB: four two-pole resonators; s[0..7] as floats: y1, y2 for each */
@@ -158,7 +167,7 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
                 st[2 * k] = y0;
                 y += y0;
             }
-            out[i] += voice_amp((int32_t)fm_clampf(y * 15000.0f, -32767.0f, 32767.0f), m, i);
+            out[i] += voice_amp((int32_t)(32000.0f * fm_tanhf(y * (15000.0f * PHYS_GAIN / 32000.0f))), m, i);
         }
         memcpy(&v->ph[2], &xlp, sizeof xlp);
     }

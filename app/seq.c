@@ -18,6 +18,8 @@ static volatile int8_t queued = -1;
 static uint32_t tick;                    /* ticks since PLAY (the render's) */
 static uint32_t acc;                     /* the tempo's remainder: samples x BPM10 x ticks */
 static uint32_t pstart[NCH];             /* the tick each channel's pattern started at */
+static uint8_t mo_pass[NCH];             /* motion: this REC pass's undo taken (seq_motion_rec) */
+static uint8_t mo_mode, mo_mode_ch;      /* MOTION RECORD: the loop plays, only knob moves recorded, on this channel */
 static uint32_t scene_t0, bars_played;
 static volatile int32_t ext_owed;        /* MIDI clock: ticks owed by the pulses that came */
 static uint32_t smp;                     /* samples since boot (the clock's times) */
@@ -159,7 +161,8 @@ static void rp_settle(int keep_new)       /* the REPLACE pass ends: the new note
     for (i = 0; i < p->n; i++) {
         ev_t e = p->ev[i];
         to[i] = -1;
-        if (((e.fl & EV_NEW) != 0) == !!keep_new) {
+        if ((e.fl & EV_LOCK) || ((e.fl & EV_NEW) != 0) == !!keep_new) {   /* (the locks, motion too, are not the
+                                                                              * take: kept as they are) */
             e.fl &= (uint8_t)~EV_NEW;
             to[i] = (int16_t)j;
             p->ev[j++] = e;
@@ -174,6 +177,7 @@ static void rp_settle(int keep_new)       /* the REPLACE pass ends: the new note
 
 static void rec_ends(void)               /* REC_ON is over: a REPLACE pass not complete leaves the last take */
 {
+    memset(mo_pass, 0, sizeof mo_pass);  /* (the next pass's motion: an undo of its own) */
     if (rec == REC_ON && seq_cfg.rec_replace) {
         int short_pass = rp_ticks != 0u;
         rp_settle(0);
@@ -227,6 +231,283 @@ static uint32_t ev_step(const pat_t *p, const ev_t *e)   /* the step it sits nea
 {
     uint32_t st = seq_step_ticks(p);
     return ((e->pos + st / 2u) / st) % seq_steps(p);
+}
+
+/* ---------------------------------------------------------------------------------------------- motion ---
+ * Knob turns recorded while REC plays the channel: parameter locks marked as motion points (their len, unused by a
+ * lock: MO_POINT, MO_OFF the lane off, MO_STEP no glide), which the playback glides between, round the loop, instead
+ * of holding each for a step. Up to MO_LANES parameters a pattern move at once. A point costs 6 bytes of the pattern's
+ * 128 events; recording drops the points that lie on the line between their neighbours. A knob turned (playing or
+ * recording) takes its parameter over for MO_HOLD_MS. Older firmware plays the points as plain step locks */
+static uint8_t mo_held[NCH], mo_lv_n[NCH], mo_lid[NCH][MO_LANES];
+static uint32_t mo_held_until[NCH];
+static int16_t mo_last[NCH][MO_LANES];   /* the value each lane last set (OVR: none) */
+static uint8_t mo_wr_id[NCH] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}, mo_wr_from[NCH], mo_wr_step[NCH];
+static uint32_t mo_wr_ms[NCH];
+
+static int mo_point(const ev_t *e) { return (e->fl & EV_LOCK) && (e->len & MO_POINT); }
+/* lane id's value at pos (ticks): glided from the point at or before it to the next, round the loop; flags out */
+static int mo_value(const pat_t *p, uint32_t id, uint32_t pos, int32_t *v, uint32_t *fl)
+{
+    int32_t pv = 0, qv = 0, fv = 0, lv = 0;
+    uint32_t i, len = pat_len(p), pp = 0, qp = 0, fp = 0xFFFFFFFFu, lp = 0, pf = 0, lf = 0;
+    int hp = 0, hq = 0, any = 0;
+    for (i = 0; i < p->n; i++) {
+        const ev_t *e = &p->ev[i];
+        if (!mo_point(e) || e->note != id)
+            continue;
+        any = 1;
+        if (e->pos <= pos && (!hp || e->pos >= pp))
+            hp = 1, pp = e->pos, pv = (int32_t)e->vel - 128, pf = e->len;
+        if (e->pos > pos && (!hq || e->pos < qp))
+            hq = 1, qp = e->pos, qv = (int32_t)e->vel - 128;
+        if (e->pos < fp)
+            fp = e->pos, fv = (int32_t)e->vel - 128;
+        if (e->pos >= lp)
+            lp = e->pos, lv = (int32_t)e->vel - 128, lf = e->len;
+    }
+    if (!any)
+        return 0;
+    if (!hp)                             /* (before the first point: from the last, a loop back) */
+        pv = lv, pf = lf, pp = lp, pos += len, qp = hq ? qp + len : fp + len, qv = hq ? qv : fv;
+    else if (!hq)                        /* (after the last: towards the first, a loop on) */
+        qp = fp + len, qv = fv;
+    *fl = pf;
+    if ((pf & MO_STEP) || qp <= pp)
+        *v = pv;
+    else
+        *v = pv + (qv - pv) * (int32_t)(pos - pp) / (int32_t)(qp - pp);   /* (255 x 3072 at most: 32 bits) */
+    return 1;
+}
+static void motion_tick(uint32_t ch, uint32_t t)   /* (the render) the lanes' values now */
+{
+    const pat_t *p = seq_pat(ch);
+    uint32_t i, k, n = 0, pos, fl;
+    uint8_t ids[MO_LANES];
+    int16_t nl[MO_LANES];
+    for (i = 0; i < p->n && n < MO_LANES; i++)
+        if (mo_point(&p->ev[i])) {
+            for (k = 0; k < n && ids[k] != p->ev[i].note; k++)
+                ;
+            if (k == n)
+                ids[n++] = p->ev[i].note;
+        }
+    for (k = 0; k < mo_lv_n[ch]; k++) {  /* (a lane gone: its lock let go) */
+        for (i = 0; i < n && ids[i] != mo_lid[ch][k]; i++)
+            ;
+        if (i == n && mo_last[ch][k] != SEQ_NOLOCK)
+            synth_lock(ch, mo_lid[ch][k], SEQ_NOLOCK);
+    }
+    if (!n) {
+        mo_lv_n[ch] = 0;
+        return;
+    }
+    pos = (t - pstart[ch]) % pat_len(p);
+    for (k = 0; k < n; k++) {
+        int32_t v;
+        int16_t want;
+        uint32_t j;
+        for (j = 0; j < mo_lv_n[ch] && mo_lid[ch][j] != ids[k]; j++)
+            ;
+        want = mo_value(p, ids[k], pos, &v, &fl) && !(fl & MO_OFF)
+               && !(mo_held[ch] == ids[k] && (int32_t)(plat_ms() - mo_held_until[ch]) < 0) ? (int16_t)v : SEQ_NOLOCK;
+        if (j == mo_lv_n[ch] || mo_last[ch][j] != want)
+            synth_lock(ch, ids[k], want);
+        nl[k] = want;
+    }
+    for (k = 0; k < n; k++)
+        mo_lid[ch][k] = ids[k], mo_last[ch][k] = nl[k];
+    mo_lv_n[ch] = (uint8_t)n;
+}
+/* MOTION RECORD (SEQ + REC, or REC on SEQ > MOTION): the loop plays and only the knobs are recorded, on channel ch;
+ * the notes are left as they are (the keys play, nothing is written or erased). One undo for the whole session */
+void seq_motion_mode(int on, uint32_t ch)
+{
+    if (on) {
+        if (rec != REC_OFF)              /* (a recording of notes: ended first) */
+            seq_rec_button(rec_ch);
+        if (rec != REC_OFF)
+            seq_rec_button(rec_ch);
+        mo_mode_ch = (uint8_t)(ch % NCH);
+        mo_pass[mo_mode_ch] = 0;
+        mo_mode = 1;
+        if (!playing)
+            seq_play();
+    } else
+        mo_mode = 0;
+}
+int seq_motion_mode_on(void) { return mo_mode; }
+uint32_t seq_motion_mode_ch(void) { return mo_mode_ch; }
+void seq_motion_touch(uint32_t ch, uint32_t id)   /* a knob turned: its parameter the player's a while */
+{
+    ch %= NCH;
+    mo_held[ch] = (uint8_t)id;
+    mo_held_until[ch] = plat_ms() + MO_HOLD_MS;
+}
+/* a knob turned while REC plays the channel: a motion point at the step it is at (0 written, -1 the pattern full,
+ * 1 not recording). Points of the same parameter the turn passed since its last are replaced (touch); the one before
+ * goes when it lies on the line from the one before it */
+int seq_motion_rec(uint32_t ch, uint32_t id, int32_t v)
+{
+    pat_t *p;
+    uint32_t f, st, steps, s, i, now = plat_ms();
+    int32_t a = -1, b = -1, r = 0;
+    ch %= NCH;
+    if (!playing || !((rec == REC_ON && ch == rec_ch) || (mo_mode && ch == mo_mode_ch)) || id >= SP_N
+        || !SP_LOCKABLE(id))
+        return 1;
+    seq_motion_touch(ch, id);
+    p = seq_pat(ch);
+    st = seq_step_ticks(p);
+    steps = seq_steps(p);
+    s = ((uint32_t)seq_pos(ch) + st / 2u) / st % steps;
+    if (!mo_pass[ch]) {
+        undo_take(ch);
+        mo_pass[ch] = 1;
+    }
+    f = lock_();
+    if (mo_wr_id[ch] != id || now - mo_wr_ms[ch] > 600u)   /* (a new gesture) */
+        mo_wr_from[ch] = (uint8_t)s, mo_wr_step[ch] = (uint8_t)s;
+    for (i = p->n; i-- > 0;) {           /* the same parameter's points the turn went past: replaced */
+        ev_t *e = &p->ev[i];
+        uint32_t es = ev_step(p, e);
+        if ((e->fl & EV_LOCK) && e->note == id && ((es > mo_wr_step[ch] && es < s) || es == s))
+            ev_del(p, i);
+    }
+    if (ev_add(p, s * st, id, (uint32_t)(clamp(v, -128, 127) + 128), MO_POINT, EV_LOCK) < 0)
+        r = -1;
+    else {
+        for (i = 0; i < p->n; i++) {     /* thinning: this gesture's two points before it */
+            const ev_t *e = &p->ev[i];
+            uint32_t es = ev_step(p, e);
+            if (!mo_point(e) || e->note != id || es < mo_wr_from[ch] || es >= s)
+                continue;
+            if (a < 0 || es > ev_step(p, &p->ev[a]))
+                b = a, a = (int32_t)i;
+            else if (b < 0 || es > ev_step(p, &p->ev[b]))
+                b = (int32_t)i;
+        }
+        if (a >= 0 && b >= 0) {
+            int32_t sa = (int32_t)ev_step(p, &p->ev[a]), sb = (int32_t)ev_step(p, &p->ev[b]);
+            int32_t va = p->ev[a].vel, vb = p->ev[b].vel, vc = clamp(v, -128, 127) + 128;
+            int32_t lin = vb + (vc - vb) * (sa - sb) / ((int32_t)s - sb);
+            if (lin - va <= 1 && va - lin <= 1)
+                ev_del(p, (uint32_t)a);
+        }
+    }
+    mo_wr_id[ch] = (uint8_t)id;
+    mo_wr_step[ch] = (uint8_t)s;
+    mo_wr_ms[ch] = now;
+    unlock_(f);
+    seq_touch();
+    return r;
+}
+uint32_t seq_motion_lanes(uint32_t ch, uint8_t *ids)   /* the parameters with motion in the pattern (MO_LANES at most) */
+{
+    const pat_t *p = seq_pat(ch);
+    uint32_t i, k, n = 0;
+    for (i = 0; i < p->n; i++)
+        if (mo_point(&p->ev[i])) {
+            for (k = 0; k < n && ids[k] != p->ev[i].note; k++)
+                ;
+            if (k == n && n < MO_LANES)
+                ids[n++] = p->ev[i].note;
+        }
+    return n;
+}
+uint32_t seq_motion_points(uint32_t ch, uint32_t id)
+{
+    const pat_t *p = seq_pat(ch);
+    uint32_t i, n = 0;
+    for (i = 0; i < p->n; i++)
+        n += mo_point(&p->ev[i]) && p->ev[i].note == id;
+    return n;
+}
+int seq_motion_at(uint32_t ch, uint32_t id, uint32_t pos, int32_t *v)   /* its value at pos (the graph); 0 none */
+{
+    uint32_t fl;
+    const pat_t *p = seq_pat(ch);
+    return mo_value(p, id, pos % pat_len(p), v, &fl);
+}
+uint32_t seq_motion_flags(uint32_t ch, uint32_t id)   /* MO_OFF, MO_STEP as its points have them */
+{
+    const pat_t *p = seq_pat(ch);
+    uint32_t i;
+    for (i = 0; i < p->n; i++)
+        if (mo_point(&p->ev[i]) && p->ev[i].note == id)
+            return p->ev[i].len & (MO_OFF | MO_STEP);
+    return 0;
+}
+void seq_motion_set_flags(uint32_t ch, uint32_t id, uint32_t fl)   /* the lane on / off, gliding or stepped */
+{
+    pat_t *p = seq_pat(ch);
+    uint32_t i, f = lock_();
+    for (i = 0; i < p->n; i++)
+        if (mo_point(&p->ev[i]) && p->ev[i].note == id)
+            p->ev[i].len = (uint8_t)(MO_POINT | (fl & (MO_OFF | MO_STEP)));
+    unlock_(f);
+    seq_touch();
+}
+void seq_motion_clear(uint32_t ch, uint32_t id)   /* the lane erased (undone with EDIT + OCT-) */
+{
+    pat_t *p = seq_pat(ch);
+    uint32_t i, f;
+    undo_take(ch);
+    f = lock_();
+    for (i = p->n; i-- > 0;)
+        if (mo_point(&p->ev[i]) && p->ev[i].note == id)
+            ev_del(p, i);
+    unlock_(f);
+    seq_touch();
+}
+
+/* the editor (0x71 op 3, 4): a bar's locks, 4 bytes each: step in the bar (at the pattern's DIV), parameter id, value
+ * (i8), flags (bit 0 a motion point, 1 its lane off, 2 held, not glided) */
+int seq_bar_locks_read(uint32_t ch, uint32_t bar, uint8_t *out, uint32_t max)
+{
+    const pat_t *p = seq_pat(ch);
+    uint32_t i, n = 0, spb = seq_steps(p) / (p->bars ? p->bars : 1u);
+    if (bar >= p->bars)
+        return -1;
+    for (i = 0; i < p->n && n < max; i++) {
+        const ev_t *e = &p->ev[i];
+        uint32_t s = ev_step(p, e);
+        if (!(e->fl & EV_LOCK) || s / spb != bar)
+            continue;
+        out[4u * n] = (uint8_t)(s % spb);
+        out[4u * n + 1u] = e->note;
+        out[4u * n + 2u] = (uint8_t)(int8_t)((int32_t)e->vel - 128);
+        out[4u * n + 3u] = (uint8_t)((e->len & MO_POINT ? 1u : 0u) | (e->len & MO_OFF ? 2u : 0u) | (e->len & MO_STEP ? 4u : 0u));
+        n++;
+    }
+    return (int)n;
+}
+int seq_bar_locks_write(uint32_t ch, uint32_t bar, const uint8_t *in, uint32_t n)   /* the bar's locks replaced (undo) */
+{
+    pat_t *p = seq_pat(ch);
+    uint32_t i, f, spb = seq_steps(p) / (p->bars ? p->bars : 1u), st = seq_step_ticks(p), keep = 0;
+    if (bar >= p->bars)
+        return -1;
+    for (i = 0; i < n; i++)
+        if (in[4u * i] >= spb || in[4u * i + 1u] >= SP_N || !SP_LOCKABLE(in[4u * i + 1u]))
+            return -1;
+    for (i = 0; i < p->n; i++)
+        keep += !((p->ev[i].fl & EV_LOCK) && ev_step(p, &p->ev[i]) / spb == bar);
+    if (keep + n > PAT_EV)
+        return -1;
+    undo_take(ch);
+    f = lock_();
+    for (i = p->n; i-- > 0;)
+        if ((p->ev[i].fl & EV_LOCK) && ev_step(p, &p->ev[i]) / spb == bar)
+            ev_del(p, i);
+    for (i = 0; i < n; i++) {
+        uint32_t fl = in[4u * i + 3u];
+        ev_add(p, (bar * spb + in[4u * i]) * st, in[4u * i + 1u], (uint32_t)((int32_t)(int8_t)in[4u * i + 2u] + 128),
+               fl & 1u ? MO_POINT | (fl & 2u ? MO_OFF : 0u) | (fl & 4u ? MO_STEP : 0u) : 1u, EV_LOCK);
+    }
+    unlock_(f);
+    seq_touch();
+    return 0;
 }
 
 int32_t seq_pos(uint32_t ch)
@@ -593,6 +874,7 @@ static void sounds_keep(void)
     for (ch = 0; ch < NCH; ch++) {
         memcpy(song.fm6[ch], synth_fm6_own(ch), SYN_FM6_BYTES);
         song.mod[ch] = *synth_mod(ch);
+        song.mod2[ch] = *synth_mod2(ch);
     }
     for (ch = 0; ch < NCH; ch++) {
         if (sc->has_sound)
@@ -1222,6 +1504,7 @@ static void pend_flush(void)             /* (stop) every note owed its end, the 
     npend = 0;
     for (ch = 0; ch < NCH; ch++)
         synth_unlock(ch);
+    memset(mo_lv_n, 0, sizeof mo_lv_n);  /* (the motion's locks gone with them: set again at the next play) */
 }
 
 /* the channel's notes at tick t */
@@ -1244,7 +1527,7 @@ static void channel_tick(uint32_t ch, uint32_t t)
             e->fl &= (uint8_t)~EV_SKIP;
             continue;
         }
-        if (seq_cfg.rec_replace && rec == REC_ON && ch == rec_ch && !(e->fl & EV_NEW))
+        if (seq_cfg.rec_replace && rec == REC_ON && ch == rec_ch && !(e->fl & (EV_NEW | EV_LOCK)))
             continue;                    /* REPLACE recording: the last take silent (kept till the pass is full) */
         if (rec == REC_ON && ch == rec_ch && open_n[ch][e->note & 127u].idx == (int16_t)i)
             continue;                    /* (held on the keys as it records: it sounds already, not struck again) */
@@ -1262,6 +1545,8 @@ static void channel_tick(uint32_t ch, uint32_t t)
             continue;
         }
         if (e->fl & EV_LOCK) {
+            if (e->len & MO_POINT)       /* (a motion point: motion_tick glides through it) */
+                continue;
             synth_lock(ch, e->note, (int32_t)e->vel - 128);
             pend_add(t + st, PD_UNLOCK, ch, 0, 0, 0);
             continue;
@@ -1356,8 +1641,10 @@ static void tick_run(uint32_t t)
     if (seq_cfg.clock_out && seq_cfg.sync == SYNC_INT && t % 4u == 0u)
         plat_midi_send(0x0Fu | 0xF8u << 8, TO_USB);
     pend_run(t);
-    for (ch = 0; ch < NCH; ch++)
+    for (ch = 0; ch < NCH; ch++) {
         channel_tick(ch, t);
+        motion_tick(ch, t);
+    }
 }
 
 static void start_at_zero(void)
@@ -1411,6 +1698,7 @@ void seq_stop(void)
     if (song_rec)
         seq_song_rec(0);                 /* (a song's recording ends at STOP: the last section's bars) */
     playing = 0;
+    mo_mode = 0;                         /* (STOP ends MOTION RECORD too) */
     pend_flush();
     seq_drones_off(-1);                  /* (the drones end with the transport) */
     queued = -1;
@@ -1747,8 +2035,9 @@ void seq_render(uint32_t n)
 #define SONG_BASE 0x97000u
 #define SONG_SIZE 0x8000u                /* eight sectors a song */
 #define SONG_MAGIC 0x4E575347u           /* "NWSG" */
-#define SONG_VER 5u                      /* 4: the channels' names (a 3 loads with none); 5: their modulation and their
-                                          * sounds' own names (a 3 or 4 loads with the defaults, the presets' names) */
+#define SONG_VER 6u                      /* 4: the channels' names (a 3 loads with none); 5: their modulation and their
+                                          * sounds' own names (a 3 or 4 loads with the defaults, the presets' names);
+                                          * 6: the rest of the modulation, LFO 2 and slots 5..8 (a 5 loads with none) */
 #define SONG_HEAD 16u
 
 uint32_t seq_slot(void) { return slot; }
@@ -1853,6 +2142,53 @@ static const uint8_t *slot_data(uint32_t s, uint32_t *size, uint32_t *ver)
     return d;
 }
 
+#ifdef PLAT_HOST
+#include <stdlib.h>
+/* the host's tests: slot s rewritten as a song of version 5 would be (the same, less mod2), -> 0; its version, -> ver */
+int seq_host_as_v5(uint32_t s)
+{
+    uint32_t size, ver, k, cut = (uint32_t)sizeof song.mod2, fixed = (uint32_t)((const uint8_t *)&song.pat
+                                                                               - (const uint8_t *)&song.bpm10);
+    const uint8_t *d = slot_data(s, &size, &ver);
+    uint8_t *b;
+    uint32_t head[4];
+    if (!d || ver != SONG_VER)
+        return -1;
+    b = (uint8_t *)malloc(SONG_SIZE);
+    memset(b, 0xFF, SONG_SIZE);
+    memcpy(b, d, SONG_HEAD + fixed - cut);
+    memcpy(b + SONG_HEAD + fixed - cut, d + SONG_HEAD + fixed, size - SONG_HEAD - fixed);
+    for (k = 0; k < NCH; k++) {          /* (and its sounds as a firmware before the matched levels kept them: no trim) */
+        uint32_t o = SONG_HEAD + (uint32_t)((const uint8_t *)&song.snd[k] - (const uint8_t *)&song.bpm10)
+                     + (uint32_t)offsetof(sound_t, rsv);
+        memset(b + o, 0, sizeof song.snd[k].rsv);
+    }
+    head[0] = SONG_MAGIC;
+    head[1] = 5u;
+    head[2] = size - cut;
+    head[3] = crc32_add(0, b + SONG_HEAD, head[2] - SONG_HEAD);
+    memcpy(b, head, sizeof head);
+    for (k = 0; k < SONG_SIZE; k += 4096u)
+        if (plat_data_erase(SONG_BASE + (s % NSONG) * SONG_SIZE + k)
+            || plat_data_write(SONG_BASE + (s % NSONG) * SONG_SIZE + k, b + k, 4096))
+            break;
+    free(b);
+    return 0;
+}
+void seq_host_fill(uint32_t ch, uint32_t n)   /* the tests: the pattern's events made n (notes, one a step, kept) */
+{
+    pat_t *p = seq_pat(ch);
+    uint32_t f = lock_();
+    while (p->n < n && p->n < PAT_EV)
+        ev_add(p, (uint32_t)p->n * 6u, 36, 1, 1, 0);
+    unlock_(f);
+}
+int seq_host_ver(uint32_t s)
+{
+    uint32_t size, ver = 0;
+    return slot_data(s, &size, &ver) ? (int)ver : -1;
+}
+#endif
 int seq_slot_used(uint32_t s)
 {
     uint32_t n;
@@ -1873,8 +2209,10 @@ static void song_defaults(void)
     for (i = 0; i < FX_N; i++)
         song.fx[i] = (int16_t)synth_fx(i);
     memcpy(song.name[NCH - 1], "DRUMS", 5);   /* (the kit: the last channel, synth.c DEF_ENG) */
-    for (ch = 0; ch < NCH; ch++)
+    for (ch = 0; ch < NCH; ch++) {
         synth_default_mod(&song.mod[ch]);
+        synth_default_mod2(&song.mod2[ch]);
+    }
     for (ch = 0; ch < NCH; ch++) {
         synth_default_sound(ch, &song.snd[ch]);
         for (i = 0; i < NPAT; i++)
@@ -1903,6 +2241,7 @@ static void song_start(void)             /* the song in RAM to the synth, from i
     for (ch = 0; ch < NCH; ch++) {
         memcpy(synth_fm6_own(ch), song.fm6[ch], SYN_FM6_BYTES);
         synth_set_mod(ch, &song.mod[ch]);
+        synth_set_mod2(ch, &song.mod2[ch]);
     }
     cur_scene = 0;
     for (ch = 0; ch < NCH; ch++) {
@@ -1936,6 +2275,8 @@ int seq_load(uint32_t s)
     const uint8_t *d = slot_data(s, &size, &ver);
     if (!d)
         return -1;
+    if (ver < 6u)                        /* (a song from before LFO 2: the same, less it) */
+        fixed -= (uint32_t)sizeof song.mod2;
     if (ver < 5u)                        /* (a song from before the modulation, or the names: the same, less them) */
         fixed -= (uint32_t)(sizeof song.mod + sizeof song.sname);
     if (ver < 4u)
@@ -1950,6 +2291,8 @@ int seq_load(uint32_t s)
     for (ch = 0; ch < NCH; ch++) {       /* the modulation checked (else the default), the sounds' names (else none) */
         if (ver < 5u || !synth_mod_ok(&song.mod[ch]))
             synth_default_mod(&song.mod[ch]);
+        if (ver < 6u || !synth_mod2_ok(&song.mod2[ch]))
+            synth_default_mod2(&song.mod2[ch]);
         if (ver < 5u || !((song.sname[ch][0] >= 'A' && song.sname[ch][0] <= 'Z')
                           || (song.sname[ch][0] >= '0' && song.sname[ch][0] <= '9')))
             memset(song.sname[ch], 0, SYN_NAME);

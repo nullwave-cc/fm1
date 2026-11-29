@@ -1,0 +1,111 @@
+# Motion recording (seq.c "motion"): with REC on and the transport playing, a knob turned on the channel's pages is
+# recorded as motion points (locks that glide), thinned as they come; played back, the value glides between them round
+# the loop; a knob turned takes its parameter over for a second; SEQ > MOTION turns a lane off, back on, and clears it.
+# Run by tests/run_tests.sh:
+#   app/build/host/nullwave_host app/tests/motion.txt app/build/host
+wait 1800
+expect mo_lanes 0
+# EDIT 2 (ANALOG: CUT, RES, DRV, KTR): CUT is SP_E4, 7
+tap EDIT
+tap EDIT
+wait 50
+expect page 9
+tap PLAY
+wait 200
+tap REC
+wait 50
+expect rec 4
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+turn K1 -3
+wait 120
+expect mo_lanes 1
+expect mo_points:7 >1
+expect mo_points:7 <9
+tap REC
+wait 50
+expect rec 0
+wait 1000
+expect lock:7 <32767
+expect lock:7 >-1
+wait 500
+expect lock:7 <32767
+# a turn now (playing, not recording): the knob's for a second, then the motion again
+turn K1 2
+wait 100
+expect lock:7 32767
+wait 1300
+expect lock:7 <32767
+# SEQ > MOTION: the lane, off, on, cleared
+tap SEQ
+tap SEQ
+tap SEQ
+wait 200
+expect page 76
+shot motion.png
+turn K2 -1
+wait 200
+expect lock:7 32767
+turn K2 1
+wait 200
+expect lock:7 <32767
+turn K4 1
+turn K4 1
+wait 100
+expect mo_lanes 0
+wait 200
+expect lock:7 32767
+tap PLAY
+# the pattern's room: 128 events, notes and points together; full, a turn records nothing (the screen says PATTERN
+# FULL) and the pattern stays as it was
+tap HOME
+wait 300
+expect pat_fill:127 0
+expect pat_events 127
+tap EDIT
+tap EDIT
+wait 50
+tap PLAY
+wait 100
+tap REC
+wait 50
+turn K2 -5
+wait 150
+expect pat_events 128
+turn K2 -5
+wait 150
+turn K2 -5
+wait 150
+expect pat_events 128
+expect mo_points:8 1
+tap REC
+tap PLAY
+wait 100

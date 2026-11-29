@@ -7,11 +7,17 @@ usb_serial = true              # a serial number from the chip's ID: a computer 
                                # and does not keep a name from another firmware on that port
 font_full = ["L", "M", "B", "T"]   # lower case in the big fonts (the name) and in B and T (chord names: Cm, Bb, m3)
 o2 = ["synth.c"]               # separate units compiled at -O2 (an app's DSP): the engines' host
+cpu2 = true                    # the second core renders half the channels (synth.c render_chans), as the FM-1's own
+cpu2_fallback = true           # firmware does; a failure of it: one core until power-off, never a restart
+cpu2_stack = 3072              # (its jobs: a channel's render, FM6's operator blocks on the stack)
+ram_layout = "packed"          # one SRAM budget: the RAM code's unused room is the render's buffers
 include = ["../engines/felucca/src"]   # Felucca's engines (MIT), built into synth.c
 words = "words.tsv"
 ble = true                     # Bluetooth MIDI (--no-ble builds without it)
 ble_central = true             # and the FM-1 connects to Bluetooth MIDI devices too
 ble_stack = "own"              # fm1-base's open Bluetooth stack (bt/): no JieLi radio library
+crash_history = true           # each stack painted at every start (device/stacks.c): SETTINGS SYSTEM 3 shows the deepest
+                               # use, and a crash keeps its record in flash (the update staging area, erased by an install)
 ble_pairing = true             # pairing and an encrypted link, the bond kept
 companion = true               # the companion services: the saved settings as a file for a page (app.h APP_FILE_OBJS)
 # the site (tools/make_site.py, tools/publish_site.sh)

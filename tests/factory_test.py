@@ -28,7 +28,7 @@ def check(what, ok):
 
 def main():
     host = ROOT / "app" / "build" / "host" / "nullwave_host"
-    link = C.ServeLink(f"{host} --serve")
+    link = C.ServeLink(f"{host} --serve {host.parent}")   # (its files, midi_out.txt, beside it: not in the repository)
     try:
         link.run(1800)
         c = C.Client(link)

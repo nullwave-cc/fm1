@@ -44,24 +44,18 @@ static void an_dot(float x, float y, float r, uint16_t c)
         circle((int32_t)(2.0f * x), (int32_t)(2.0f * y), r, 0.0f, c);
 }
 
-static float an_lfo(uint32_t ch)         /* the LFO now, in its own shape, -1..1 by its depth (0: it reaches nothing) */
+static float an_lfo(uint32_t ch)         /* the LFO now, its real output, -1..1 by its depth (0: it reaches nothing) */
 {
     const sound_t *so = synth_sound(ch);
-    float dep, ph = synth_lfo_now(ch, &dep), lx;
+    float dep;
     uint32_t k;
     int used = so->lfo_pit || so->lfo_flt || so->lfo_shp || so->lfo_amp;
+    (void)synth_lfo_now(ch, &dep);
     for (k = 0; k < SYN_MODS; k++)
         used |= synth_mod(ch)->m[k].src == MS_LFO && synth_mod(ch)->m[k].amt;
-    if (!used)
-        return 0.0f;
-    switch (so->lfo_wave) {
-    case 1: lx = ph < 0.5f ? ph * 4.0f - 1.0f : 3.0f - ph * 4.0f; break;
-    case 2: lx = ph * 2.0f - 1.0f; break;
-    case 3: lx = ph < 0.5f ? 1.0f : -1.0f; break;
-    case 4: case 5: lx = fm_sin_turns(ph); break;   /* (S&H, RND: drawn as a smooth swing; jumps read as noise) */
-    default: lx = fm_sin_turns(ph); break;
-    }
-    return lx * dep;
+    for (k = 0; k < 4; k++)
+        used |= synth_mod2(ch)->m[k].src == MS_LFO && synth_mod2(ch)->m[k].amt;
+    return used ? synth_lfo_out(ch, 0) * dep : 0.0f;
 }
 
 /* once a frame: the sound now, the wave's newest frame */

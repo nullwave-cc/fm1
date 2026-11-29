@@ -17,26 +17,35 @@ static struct {
     uint32_t ph[SUP_N], sub, sync;
     float y[4], drift[SUP_N];
     int32_t rnd;
-} sup[NPART][NVOICE];
+} sup[NPART][4];                         /* (its four voices' state: the engine's poly) */
 
 static void super_note_on(track_t *t, voice_t *v)
 {
-    uint32_t ch = (uint32_t)(t - trk), k = (uint32_t)(v - t->v), i;
+    uint32_t ch = (uint32_t)(t - trk), k = (uint32_t)(v - t->v) % 4u, i;
     sup[ch][k].rnd = (int32_t)(v->age * 2654435761u) | 1;
-    for (i = 0; i < SUP_N; i++)          /* (free phases: a stack that starts the same each note sounds dull) */
-        sup[ch][k].ph[i] = noise32(&sup[ch][k].rnd);
+    for (i = 0; i < SUP_N; i++) {        /* each oscillator from a phase of its own (spread, the stack never starts as
+                                          * one), give or take a little each note: alive, yet each note as loud as the
+                                          * last (fully free phases let the stack add or cancel: 2 .. 6 dB note to note) */
+        static const uint32_t SPREAD[SUP_N] = {0x00000000u, 0x9E3779B9u, 0x3C6EF372u, 0xDAA66D2Bu, 0x78DDE6E4u,
+                                               0x1715609Du, 0xB54CDA56u};   /* (i x the golden ratio, a turn) */
+        sup[ch][k].ph[i] = SPREAD[i] + (noise32(&sup[ch][k].rnd) >> 6);   /* (+- 1/128 of a cycle) */
+    }
     for (i = 0; i < 4u; i++)
         sup[ch][k].y[i] = 0.0f;
+    for (i = 0; i < SUP_N; i++)          /* (DRIFT's wander from the middle each note: one note's walk does not carry
+                                          * the next note's tuning, and its level, somewhere else) */
+        sup[ch][k].drift[i] = 0.0f;
 }
 
-static inline float sup_blep(float t, float dt)   /* the polyBLEP residual at phase t (0..1), step dt */
+static inline float sup_blep(float t, float dt, float idt)   /* the polyBLEP residual at phase t (0..1), step dt
+                                          * (idt: 1 / dt, a block's: no divide a sample) */
 {
     if (t < dt) {
-        t /= dt;
+        t *= idt;
         return t + t - t * t - 1.0f;
     }
     if (t > 1.0f - dt) {
-        t = (t - 1.0f) / dt;
+        t = (t - 1.0f) * idt;
         return t * t + t + t + 1.0f;
     }
     return 0.0f;
@@ -44,14 +53,14 @@ static inline float sup_blep(float t, float dt)   /* the polyBLEP residual at ph
 
 static void super_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    uint32_t ch = (uint32_t)(t - trk), k = (uint32_t)(v - t->v), i, j;
+    uint32_t ch = (uint32_t)(t - trk), k = (uint32_t)(v - t->v) % 4u, i, j;
     int32_t wave = clamp(t->p[P_E0], 0, 5), dtn = clamp(t->p[P_E1], 0, 127), mixp = clamp(t->p[P_E2], 0, 127);
     int32_t shp = clamp(t->p[P_E3] + ((m->shape - (64 << 8)) >> 8), 0, 127);   /* (SHAPE, moved by the modulation) */
     int32_t cut = clamp(t->p[P_E4] * 256 + m->cutoff, 0, 127 << 8), res = clamp(t->p[P_E5], 0, 127);
     int32_t drift = clamp(t->p[P_E6], 0, 127), subl = clamp(t->p[P_E7], 0, 127);
     uint32_t inc[SUP_N], nosc = wave <= 2 ? SUP_N : 3u, sinc = m->inc >> 1, w;
     float side = (float)mixp / 127.0f, norm, fc, g, fb = (float)res / 127.0f * 3.6f, dt = (float)m->inc / 4294967296.0f;
-    float sh = (float)shp / 127.0f, subg = (float)subl / 127.0f * 0.7f;
+    float sh = (float)shp / 127.0f, subg = (float)subl / 127.0f * 0.7f, pdc, idt = dt > 0.0f ? 1.0f / dt : 0.0f;
     for (j = 0; j < nosc; j++) {         /* each one's pitch: its share of DTN (up to ~ +-60 cents), its drift */
         float d = sup[ch][k].drift[j];
         if (drift) {                     /* (a slow random walk, a block at a time, pulled back to the middle) */
@@ -65,21 +74,40 @@ static void super_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     fc = 30.0f * fm_exp2f((float)cut / (127.0f * 256.0f) * 9.4f);   /* 30 Hz .. ~20 kHz */
     g = fm_minf(0.95f, 6.2831853f * fc / (float)FS);
     w = (uint32_t)(0.05f + sh * 0.9f > 0.95f ? 0.95f * 4294967295.0f : (0.05f + sh * 0.9f) * 4294967295.0f);
+    pdc = 2.0f * ((float)w / 4294967296.0f) - 1.0f;   /* (PULSE: its mean, taken off, so a narrow pulse has no DC) */
+    uint32_t ph[SUP_N], sync = sup[ch][k].sync, sub = sup[ch][k].sub;   /* (the voice's state in locals for the
+                                          * block: held in registers, not stored and reloaded every sample) */
+    float yv[4];
+    memcpy(ph, sup[ch][k].ph, sizeof ph);
+    memcpy(yv, sup[ch][k].y, sizeof yv);
     for (i = 0; i < n; i++) {
         float x = 0.0f, y;
+        if (wave <= 1) {                 /* SAW, SQR (most of the sounds): the six outer ones summed in whole numbers,
+                                          * one conversion a sample (the FM-1's float unit is slow); the middle one as
+                                          * before (SAW: band-limited) */
+            uint32_t p0 = ph[0] += inc[0];
+            int64_t acc = 0;
+            float tt = (float)p0 / 4294967296.0f, o;
+            for (j = 1; j < SUP_N; j++) {
+                uint32_t p = ph[j] += inc[j];
+                acc += wave ? (p < 0x80000000u ? 2147483647 : -2147483647) : (int32_t)(p - 0x80000000u);
+            }
+            o = wave ? (p0 < 0x80000000u ? 1.0f : -1.0f) : tt * 2.0f - 1.0f - sup_blep(tt, dt, idt);
+            x = o + (float)(int32_t)(acc >> 3) * (side * (8.0f / 2147483648.0f));   /* (/8: 32 bits, no 64-bit float call) */
+        } else
         for (j = 0; j < nosc; j++) {
-            uint32_t p = sup[ch][k].ph[j] += inc[j];
+            uint32_t p = ph[j] += inc[j];
             float o, tt = (float)p / 4294967296.0f;
             switch (wave) {
             case 1: o = p < 0x80000000u ? 1.0f : -1.0f; break;                          /* SQR */
             case 2: o = tt < 0.5f ? tt * 4.0f - 1.0f : 3.0f - tt * 4.0f; break;          /* TRI */
-            case 3: o = p < w ? 1.0f : -1.0f; break;                                    /* PULSE: SHAPE the width */
+            case 3: o = (p < w ? 1.0f : -1.0f) - pdc; break;                           /* PULSE: SHAPE the width */
             case 4:                                                                     /* SYNC: a saw reset each cycle */
                 if (j == 0u) {
-                    sup[ch][k].sync += (uint32_t)((float)inc[0] * (1.0f + sh * 3.0f));
+                    sync += (uint32_t)((float)inc[0] * (1.0f + sh * 3.0f));
                     if (p < inc[0])      /* (the note's cycle begins again: so does the synced saw) */
-                        sup[ch][k].sync = 0;
-                    o = (float)sup[ch][k].sync / 2147483648.0f - 1.0f;
+                        sync = 0;
+                    o = (float)sync / 2147483648.0f - 1.0f;
                 } else
                     o = tt * 2.0f - 1.0f;
                 break;
@@ -92,26 +120,41 @@ static void super_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             default:                                                                    /* SAW: the middle band-limited */
                 o = tt * 2.0f - 1.0f;
                 if (j == 0u)
-                    o -= sup_blep(tt, dt);
+                    o -= sup_blep(tt, dt, idt);
                 break;
             }
             x += j ? o * side : o;
         }
         x *= norm;
         if (subg > 0.0f) {               /* SUB: a square an octave down */
-            sup[ch][k].sub += sinc;
-            x += (sup[ch][k].sub < 0x80000000u ? subg : -subg);
+            sub += sinc;
+            x += (sub < 0x80000000u ? subg : -subg);
         }
         /* the filter: four one-pole stages, the last fed back (RES), softly clipped */
-        x -= fb * sup[ch][k].y[3];
-        x = fm_tanhf(x);
-        sup[ch][k].y[0] += g * (x - sup[ch][k].y[0]);
-        sup[ch][k].y[1] += g * (sup[ch][k].y[0] - sup[ch][k].y[1]);
-        sup[ch][k].y[2] += g * (sup[ch][k].y[1] - sup[ch][k].y[2]);
-        sup[ch][k].y[3] += g * (sup[ch][k].y[2] - sup[ch][k].y[3]);
-        y = sup[ch][k].y[3] * (1.0f + fb * 0.6f);
+        x -= fb * yv[3];
+        {                                /* (tanh from the table, as Felucca's softclip: its exp and divide a sample
+                                          * were a third of SUPER's time on the FM-1; past 2 it holds, as the table) */
+            float a = fm_fabsf(x) * 128.0f;
+            int32_t i = (int32_t)a;
+            float t;
+            if (i >= 256) {              /* (past 2, rare: tanh's tail, 1 - 2 e^-2x, near enough without its exp) */
+                float d = (a - 256.0f) * (1.0f / 128.0f);
+                t = 32768.0f - (32768.0f - (float)TANH_Q15[256]) / (1.0f + 2.0f * d + 2.0f * d * d);
+            } else
+                t = (float)TANH_Q15[i] + (float)(TANH_Q15[i + 1] - TANH_Q15[i]) * (a - (float)i);
+            x = x < 0.0f ? t * (-1.0f / 32768.0f) : t * (1.0f / 32768.0f);
+        }
+        yv[0] += g * (x - yv[0]);
+        yv[1] += g * (yv[0] - yv[1]);
+        yv[2] += g * (yv[1] - yv[2]);
+        yv[3] += g * (yv[2] - yv[3]);
+        y = yv[3] * (1.0f + fb * 0.6f);
         out[i] += voice_amp((int32_t)fm_clampf(y * 26000.0f, -32767.0f, 32767.0f), m, i);
     }
+    memcpy(sup[ch][k].ph, ph, sizeof ph);   /* (the state back) */
+    memcpy(sup[ch][k].y, yv, sizeof yv);
+    sup[ch][k].sync = sync;
+    sup[ch][k].sub = sub;
 }
 
 static const preset_t SUPER_PRESETS[] = {
@@ -123,6 +166,11 @@ static const preset_t SUPER_PRESETS[] = {
     {.name = "SYNC LEAD", .e = {4, 10, 30, 60, 110, 20, 10, 30}, .env = {2, 70, 100, 40}, .mono = 1},
     {.name = "MORPH KEYS", .e = {5, 15, 40, 30, 90, 15, 15, 0}, .env = {2, 60, 70, 40}},
     {.name = "TRI BASS", .e = {2, 8, 30, 64, 70, 30, 5, 80}, .env = {0, 60, 90, 20}, .mono = 1},
+    /* the modulation's (synth.c FACTORY_MOD: LFO 2 and the slots): a wobble on the tempo, a slowly moving reese, a pad
+     * each of whose notes drifts on its own */
+    {.name = "WOBBLE", .e = {0, 30, 50, 64, 45, 75, 10, 90}, .env = {0, 64, 127, 20}, .mono = 1, FX(25, 0, 0, 15)},
+    {.name = "REESE", .e = {0, 26, 110, 64, 60, 30, 20, 70}, .env = {2, 64, 120, 30}, .mono = 1, FX(15, 20, 0, 25)},
+    {.name = "DRIFT PAD", .e = {0, 50, 85, 64, 70, 20, 60, 0}, .env = {70, 80, 110, 100}, FX(0, 50, 30, 90)},
 };
 
 static const engine_t ENG_SUPER = {

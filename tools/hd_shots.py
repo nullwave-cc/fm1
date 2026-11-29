@@ -10,7 +10,8 @@ at 4x (960 x 960, full colour, the real Barlow faces).
 Writes:
   app/docs/img/NAME.png                         480 x 480 (2x), full-colour PNG: what GitHub shows, the manual's
   app/docs/img/hd/NAME.webp                     960 x 960 (4x) WebP: the built manual's srcset
-  docs/img/quick/NAME-dark.png / -light.png     the quick start's (docs/QUICK-START.md), 480, and .webp at 960
+  docs/img/quick/NAME-dark.png / -light.png     the quick start's and the manual's recipes ("screen: NAME"), 480,
+                                                 and .webp at 960
   docs/img/promo/NAME-dark.png / -light.png      960 x 960 full-colour PNG, and .webp beside each: the website's set,
                                                  its file names (assets/screens/)
 The 1:1 pictures stay the tests' own (app/build/host). Needs Pillow; the HD faces come from tools/gen_hd_font.py.
@@ -28,7 +29,9 @@ ROOT = Path(__file__).resolve().parents[1]
 HD = ROOT / "app" / "build" / "hd"
 MANUAL, QUICK = ROOT / "app" / "docs" / "MANUAL.md", ROOT / "docs" / "QUICK-START.md"
 PROMO = ("MAIN_PLAYING", "SEQ_DRUMS", "LAYER_GLO", "LAYER_FX", "FM6_OPERATOR", "graph-env", "NAME", "PLAY_MAIN",
-         "LOOP_MAIN", "PLAY_FM6", "PLAY_DRUM", "PLAY_CHORD", "PLAY_ANALOG", "LAYER_SAVE", "SET_SCREEN")
+         "LOOP_MAIN", "PLAY_FM6", "PLAY_DRUM", "PLAY_CHORD", "PLAY_ANALOG", "LAYER_SAVE", "SET_SCREEN",
+         "LFO_VIBRATO", "LFO_WOBBLE", "EDIT_UNI", "EDIT_PITCH", "SAVE_USER", "LFO_FINE", "LFO_SHAPE")   # (the last seven: the
+         # manual's recipes)
 TESTS = ("graphs", "seqviews", "legends", "logo", "recmodes")   # (the guide's pictures some tests take)
 
 
@@ -104,7 +107,8 @@ def place(out):
             print(f"hd_shots: no HD shot for the manual's {n}")
     q = ROOT / "docs" / "img" / "quick"
     for n in sorted({x if x != "@splash" else "logo-1100"
-                     for x in re.findall(r"^screen: (@?[\w-]+)$", QUICK.read_text(), flags=re.M)}):
+                     for x in re.findall(r"^screen: (@?[\w-]+)$", QUICK.read_text() + MANUAL.read_text(),
+                                         flags=re.M)}):
         for theme in ("dark", "light"):
             src = shot(n, theme)
             if src:

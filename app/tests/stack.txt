@@ -1,0 +1,19 @@
+# The stacks' deepest use (fm1.toml crash_history paints them at the start): SETTINGS SYSTEM 3 shows each as a share of
+# its size (IRQ 7936 B, MAIN 24320 B: device/app.ld), turning a knob says the bytes; the diagnostics 0xF037, 0xF038.
+# Not measured (no paint): "-". Run by tests/run_tests.sh:
+#   app/build/host/nullwave_host app/tests/stack.txt app/build/host
+wait 1800
+expect stack_irq -1
+stack 20000 3968 -1
+expect stack_irq 3968
+expect stack_main 4320
+press OCT-
+tap GLO
+release OCT-
+wait 100
+turn SELECT 7
+wait 100
+expect page 75
+shot settings-system3.png
+turn K1 1
+wait 100

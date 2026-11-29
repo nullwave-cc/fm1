@@ -101,17 +101,50 @@ def editor_focus(link, c):
     check("HOME leaves EDITOR: NAV EXIT", bytes([6, 0]) in frames(link, 0x75) and "got 0" in page())
 
 
+def fine(c, op, items):
+    """0x77 FINE: op 1 GET (ids), op 2 SET ((id, tenths)); -> {id: (has tenths, value in tenths)}"""
+    body = bytes([1, op, len(items)])
+    for it in items:
+        body += struct.pack("<H", it) if op == 1 else struct.pack("<Hi", *it)
+    a = c.request(0x77, body)
+    out, k = {}, 4
+    for _ in range(a[3] if len(a) > 3 and a[1] == 0 else 0):
+        pid, has, h = struct.unpack_from("<HBi", a, k)
+        out[pid] = (has, h)
+        k += 7
+    return a[1], out
+
+
+def fine_values(c):
+    cut, e1 = SP["SP_CUT"], SP["SP_E1"]
+    st, got = fine(c, 1, [cut, e1])
+    check("0x77 FINE GET: CUT has tenths, a value an engine reads whole (SUPER's DTN) has none",
+          st == 0 and got.get(cut, (0,))[0] == 1 and got.get(e1, (1,))[0] == 0)
+    st, got = fine(c, 2, [(cut, 873)])
+    check("0x77 FINE SET: CUT 87.3, taken", st == 0 and got.get(cut) == (1, 873))
+    check("0x62 reads its whole part (87): an editor without 0x77 sees what it always did", c.get([cut]).get(cut) == 87)
+    c.set(cut, 90)
+    st, got = fine(c, 1, [cut])
+    check("a whole value set by 0x62 (90) has no tenths: 90.0", got.get(cut) == (1, 900))
+    st, got = fine(c, 2, [(cut, 99999)])
+    check("a value past its range is held to it (127.0)", got.get(cut) == (1, 1270))
+    st, _ = fine(c, 3, [])
+    check("an op it does not know: refused (status 1)", st == 1)
+
+
 def main():
     sp_ids()
     host = ROOT / "app" / "build" / "host" / "nullwave_host"
-    link = C.ServeLink(f"{host} --serve")
+    link = C.ServeLink(f"{host} --serve {host.parent}")   # (its files, midi_out.txt, beside it: not in the repository)
     try:
         link.run(1800)
         c = C.Client(link)
         hi = c.hello()
-        check("the capability query names the editor, version 3", hi["extras"].get("editor") == "nullwave/3")
-        check("and lists its commands 0x70..0x76 with their versions",
-              hi["extras"].get("editor_cmds") == "70:2,71:2,72:1,73:1,74:1,75:1,76:1")
+        check("the capability query names the editor, version 3 (a nullwave/3 editor stays full)",
+              hi["extras"].get("editor") == "nullwave/3")
+        check("and the additions (modulation, motion, the sound's pitch): editor_mod=4", hi["extras"].get("editor_mod") == "4")
+        check("and lists its commands 0x70..0x77 with their versions",
+              hi["extras"].get("editor_cmds") == "70:2,71:2,72:1,73:1,74:1,75:1,76:1,77:1")
         params = c.params()
         groups = {p["group"] for p in params}
         check("the parameters carry their groups", {"osc", "filter", "env", "lfo", "fx", "mod"} <= groups)
@@ -141,6 +174,7 @@ def main():
         check("kept in a user slot", c.get([SP["SP_E1"]]).get(SP["SP_E1"]) == 77)
         c.set(SP["SP_E1"], 10)
         check("a parameter set by the page", c.get([SP["SP_E1"]]).get(SP["SP_E1"]) == 10)
+        fine_values(c)
         bad = preset(13, [])[:-3]
         try:
             c.write(idx, b"XXXX" + bad[4:])

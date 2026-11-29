@@ -1,0 +1,145 @@
+# The LFO pages (ui.c): LFO 1, LFO 1 SHAPE, LFO 2, LFO 2 SHAPE. LFO: PRESET, RATE, DEPTH, DEST; SHAPE: WAVE, SYNC, RETRIG,
+# PHASE. A PRESET sets the LFO up in one turn (its wave, rate or note length, retrig, its destination and depth); every
+# value it set can then be turned (the PRESET shown with a * once one is); a first touch of RATE or DEPTH on a sound
+# where the LFO reaches nothing gives it its first preset (LFO 1 VIBRATO, LFO 2 TREMOLO). LFO held + SELECT: the
+# ADVANCED pages (POL, FADE, DELAY, SLEW; VOICE, RANGE; LFO DEST, MOD 1..8). Run by tests/run_tests.sh:
+#   app/build/host/nullwave_host app/tests/lfo_ui.txt app/build/host
+wait 1800
+# channel 1 (ANALOG SAW LEAD): its LFO reaches nothing
+expect sp:39 0
+tap LFO
+wait 30
+expect page 32
+# RATE first: VIBRATO (SINE, ~5.5 Hz, to PITCH, DEPTH 3), then the rate moves
+turn K2 5
+wait 30
+expect sp:39 3
+expect sp:33 0
+# PRESET: TREMOLO (to AMP, 30, through a slot: MOD 8, LFO > AMP, the level both ways), WOBBLE (to CUTOFF, synced
+# 1/8: SYNC 6)
+turn K1 1
+wait 30
+expect sp:39 0
+expect sp:102 3
+expect sp:103 4
+expect sp:104 30
+turn K1 1
+wait 30
+expect sp:104 0
+expect sp:40 40
+expect sp:36 6
+# DEPTH up, DEST on to SHAPE (the depth goes along)
+turn K3 5
+wait 30
+expect sp:40 >40
+turn K4 1
+wait 30
+expect sp:40 0
+expect sp:41 >40
+# now WOBBLE* (a DEST of its own): PRESET on from WOBBLE, past SWEEP to AUTOPAN: LFO 1 to PAN through a slot of its
+# own (MOD 8: LFO > PAN)
+turn K1 1
+wait 20
+turn K1 1
+wait 20
+wait 30
+expect sp:102 3
+expect sp:103 5
+expect sp:104 32
+# LFO 2 (the third page: LFO, LFO SHAPE, LFO 2): its RATE first: TREMOLO through a slot (a free one: MOD 7)
+tap LFO
+tap LFO
+wait 30
+expect page 67
+turn K2 3
+wait 30
+expect sp:99 7
+expect sp:100 4
+expect sp:101 30
+# LFO held + SELECT: ADVANCED (LFO MODE first: WAVE, SYNC, RETRIG, POL); SELECT on; LFO tapped: back to LFO 1
+# LFO held + SELECT: ADVANCED (LFO MORE first: POL, FADE, DELAY, SLEW); SELECT on (LFO 2 MORE); LFO tapped: LFO 1
+press LFO
+wait 50
+turn SELECT 1
+wait 50
+release LFO
+wait 50
+expect page 66
+turn SELECT 1
+wait 30
+expect page 69
+shot lfo-advanced.png
+tap LFO
+wait 30
+expect page 32
+# a preset is where it starts: LFO 1 to WOBBLE again (from AUTOPAN: back three), every value it set on the pages, the
+# PRESET with a * once one is turned. The picture is on (on every LFO page) and moves with each value
+turn K1 -1
+wait 20
+turn K1 -1
+wait 20
+expect kntext:1=WOB 1
+expect graph 3
+# SHAPE (the second page): WAVE, SYNC, RETRIG, PHASE
+tap LFO
+wait 30
+expect page 33
+expect graph 3
+expect kntext:1=SINE 1
+expect kntext:2=1/8 1
+turn K2 1
+wait 20
+expect kntext:2=1/8T 1
+turn K4 16
+wait 20
+expect sp:34 32
+expect sp:40 40
+tap LFO
+wait 20
+expect sp:40 40
+tap LFO
+wait 20
+expect sp:40 40
+tap LFO
+wait 30
+expect page 32
+expect sp:40 40
+expect kntext:1=WOB* 1
+# FINE: OCT- held, a tenth a detent (RATE in Hz with its decimals; DEPTH in %), the octave stays; a whole turn after keeps
+# the tenths
+turn K1 -1
+wait 20
+turn K1 -1
+wait 20
+expect kntext:1=VIB 1
+expect sp:32 95
+press OCT-
+wait 30
+turn K2 3
+wait 30
+expect hr:32 953
+expect kntext:2=5.60HZ 1
+turn K3 7
+wait 30
+expect hr:39 37
+expect kntext:3=5.8% 1
+release OCT-
+wait 30
+expect octave 0
+expect kntext:1=VIB* 1
+turn K2 1
+wait 30
+expect hr:32 973
+# SYNC: the full set, slow to fast (dotted, straight, triplet), 4/1. .. 1/64T
+tap LFO
+wait 30
+turn K2 30
+wait 30
+expect kntext:2=1/64T 1
+turn K2 -26
+wait 30
+expect kntext:2=4/1. 1
+turn K2 -1
+wait 30
+expect kntext:2=OFF 1
+

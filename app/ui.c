@@ -20,9 +20,11 @@ enum { PG_HOME, PG_ENV, PG_FX, PG_FILTER, PG_DELAY, PG_REVERB, PG_KEY, PG_KEY2, 
        PG_ENVDEST, PG_LFO, PG_LFO2, PG_LFODEST, PG_SLICER, PG_INSERT, PG_INSERT2, PG_AFILTER, PG_VOICE2,
        PG_FM_OP, PG_FM_ENV, PG_FM_OP2, PG_LANES, PG_LANES2, PG_ARP, PG_ARP2, PG_TEXTURE, PG_TEXTURE2,
        PG_PRESETS, PG_USER, PG_TOOLS, PG_M_AUDIO, PG_M_SEQ, PG_NOTES, PG_DGRID, PG_PITCH,
-       PG_NAME, PG_M_SCREEN2, PG_ENV2, PG_MOD1, PG_MOD2, PG_MOD3, PG_MOD4, PG_M_SYSTEM2, PG_EDITOR, NPG };   /* ENV 2, the mod slots */   /* NAME: SHIFT + SAVE, the channel's name */                        /* HOME held: the menu */
+       PG_NAME, PG_M_SCREEN2, PG_ENV2, PG_MOD1, PG_MOD2, PG_MOD3, PG_MOD4, PG_M_SYSTEM2, PG_EDITOR,
+       PG_LFOX, PG_LFOB, PG_LFOB2, PG_LFOB3, PG_MOD5, PG_MOD6, PG_MOD7, PG_MOD8, PG_ENV2X, PG_M_SYSTEM3, PG_MOTION, PG_LFOP, PG_LFOBP, PG_M_SYSTEM4, NPG };   /* LFO 1's more, LFO 2,
+                                                                                                * slots 5..8, ENV 2's */   /* ENV 2, the mod slots */   /* NAME: SHIFT + SAVE, the channel's name */                        /* HOME held: the menu */
 /* the page groups that are no button's own: nullwave's settings, the menu */
-enum { G_CONF = NB, G_MENU, NGROUP };
+enum { G_CONF = NB, G_MENU, G_LFOADV, NGROUP };   /* G_LFOADV: the LFOs' ADVANCED pages (LFO held + SELECT) */
 
 /* what a knob does: a sound's parameter (KN_SP + SP_*), an effect's, the pattern's, the song's, a setting */
 enum {
@@ -52,7 +54,11 @@ enum {
     KN_LOWCUT, KN_USBA, KN_RESO, KN_STEPADV, KN_DRPREV, KN_RREPL,
     KN_NSEL, KN_NPITCH, KN_NMOVE, KN_NLEN, KN_DLANE, KN_DSTEP, KN_DHIT, KN_DVEL,
     KN_NMCUR, KN_NMCHR, KN_NMPRE, KN_NMCLR,
-    KN_HOMEVIEW, KN_AUTOLOOP, KN_FACTORY, KN_BATT, KN_ED0, KN_ED1, KN_ED2, KN_ED3, KN_EDENTER,             /* SETTINGS SCREEN 2: MAIN's view at power-on; REC shows LOOP */   /* NAME: the cursor, its character, a ready name, clear */
+    KN_HOMEVIEW, KN_AUTOLOOP, KN_FACTORY, KN_BATT, KN_ED0, KN_ED1, KN_ED2, KN_ED3, KN_EDENTER,
+    KN_STALL, KN_PEAK, KN_STKIRQ, KN_STKMAIN, KN_UIDRAW, KN_LFOFPS, KN_HPSAFE, KN_KEYREAD, KN_KLRAW, KN_KLLIT, KN_KLCORR,
+    KN_BENCH,
+    KN_L1TO, KN_L1AMT, KN_L2TO, KN_L2AMT, KN_L1STYLE, KN_L1SPEED, KN_L2STYLE, KN_L2SPEED,
+    KN_MOLANE, KN_MOON, KN_MOGLIDE, KN_MOCLEAR,   /* SEQ > MOTION: the pattern's recorded knob moves */   /* LFO, LFO 2: where it goes and how far, on its own page */                   /* SETTINGS SYSTEM 2: the diagnostics (app.c dg) */             /* SETTINGS SCREEN 2: MAIN's view at power-on; REC shows LOOP */   /* NAME: the cursor, its character, a ready name, clear */
     KN_N
 };
 
@@ -60,10 +66,13 @@ static const char *const PAGE_TITLE[NPG] = {"MAIN", "ENV", "FX", "FILTER", "DELA
                                             "EDIT 1", "EDIT 2", "VOICE", "PATTERN", "GLOBAL", "MIDI", "MIDI 2",
                                             "MIDI 3", "SONG", "SCENE", "CHAIN", "REC", "MASTER", "SYSTEM", "DRUMS",
                                             "MIDI", "KEYS", "SCREEN", "BT", "SCENE", "SCREEN", "LIGHTS", "SYSTEM",
-                                            "ENV DEST", "LFO", "LFO 2", "LFO DEST", "SLICER", "INSERT", "INSERT 2",
+                                            "ENV DEST", "LFO", "LFO SHAPE", "LFO DEST", "SLICER", "INSERT", "INSERT 2",
                                             "FILTER", "VOICE 2", "OPERATOR", "OP ENV", "OPERATOR 2", "LANES",
                                             "LANES 2", "ARP", "ARP 2", "TEXTURE", "TEXTURE 2", "PRESETS", "USER",
-                                            "TOOLS", "AUDIO", "SEQ", "NOTES", "DRUMS", "PITCH", "NAME", "SCREEN 2", "ENV 2", "MOD 1", "MOD 2", "MOD 3", "MOD 4", "SYSTEM 2", "EDITOR"};
+                                            "TOOLS", "AUDIO", "SEQ", "NOTES", "DRUMS", "PITCH", "NAME", "SCREEN 2", "ENV 2", "MOD 1", "MOD 2", "MOD 3", "MOD 4", "SYSTEM 2", "EDITOR",
+                                            "LFO MORE", "LFO 2", "LFO 2 SHAPE", "LFO 2 MORE", "MOD 5", "MOD 6", "MOD 7",
+                                            "MOD 8", "ENV 2 MORE", "SYSTEM 3", "MOTION",
+                                            "LFO VOICE", "LFO 2 VOICE", "SYSTEM 4"};
 static const uint16_t PAGE_KN[NPG][4] = {
     [PG_HOME] = {KN_SWING, KN_LEVEL, KN_BARS, KN_SP + SP_PAN},
     [PG_ENV] = {KN_SP + SP_ATK, KN_SP + SP_DEC, KN_SP + SP_SUS, KN_SP + SP_REL},
@@ -79,15 +88,15 @@ static const uint16_t PAGE_KN[NPG][4] = {
     [PG_PATTERN] = {KN_BARS, KN_DIV, KN_SWING, KN_PATIDX},
     [PG_GLOBAL] = {KN_BPM, KN_GSWING, KN_CLICK, KN_TUNE},
     [PG_MASTER] = {KN_MST + MST_DUST, KN_MST + MST_DUCK, KN_MST + MST_FILT, KN_MST + MST_ROLL},
-    [PG_ENVDEST] = {KN_SP + SP_FENV, KN_SP + SP_PENV, KN_SP + SP_SENV, KN_NONE},
-    [PG_LFO] = {KN_SP + SP_LFO_RATE, KN_SP + SP_LFO_WAVE, KN_SP + SP_LFO_PHASE, KN_SP + SP_LFO_FADE},
-    [PG_LFO2] = {KN_SP + SP_LFO_SYNC, KN_SP + SP_LFO_TRIG, KN_SP + SP_LFO_POL, KN_NONE},
+    [PG_ENVDEST] = {KN_SP + SP_FENV, KN_SP + SP_PENV, KN_SP + SP_SENV, KN_SP + SP_ENV_CURVE},
+    [PG_LFO] = {KN_L1STYLE, KN_L1SPEED, KN_L1AMT, KN_L1TO},   /* LFO 1: STYLE, SPEED, AMOUNT, TO */
+    [PG_LFO2] = {KN_SP + SP_LFO_WAVE, KN_SP + SP_LFO_SYNC, KN_SP + SP_LFO_TRIG, KN_SP + SP_LFO_PHASE},   /* SHAPE */
     [PG_LFODEST] = {KN_SP + SP_LFO_PIT, KN_SP + SP_LFO_FLT, KN_SP + SP_LFO_SHP, KN_SP + SP_LFO_AMP},
     [PG_SLICER] = {KN_SP + SP_SLC, KN_SP + SP_SLC_PAT, KN_SP + SP_SLC_RATE, KN_SP + SP_SLC_DEPTH},
     [PG_INSERT] = {KN_SP + SP_INS, KN_SP + SP_INS_A, KN_SP + SP_INS_B, KN_SP + SP_INS_C},
     [PG_INSERT2] = {KN_SP + SP_INS_MIX, KN_NONE, KN_NONE, KN_NONE},
     [PG_AFILTER] = {KN_SP + SP_FTYPE, KN_SP + SP_E4, KN_SP + SP_E5, KN_SP + SP_E7},
-    [PG_VOICE2] = {KN_SP + SP_ALLOC, KN_SP + SP_DTUNE, KN_SP + SP_PAN, KN_VMUTE},
+    [PG_VOICE2] = {KN_SP + SP_ALLOC, KN_SP + SP_DTUNE, KN_SP + SP_SPREAD, KN_VMUTE},
     [PG_FM_OP] = {KN_FM_OP, KN_FM_RATIO, KN_FM_FINE, KN_FM_LEVEL},
     [PG_FM_ENV] = {KN_FM_OP, KN_FM_STAGE, KN_FM_RATE, KN_FM_ELEVEL},
     [PG_FM_OP2] = {KN_FM_OP, KN_FM_MODE, KN_FM_DTUN, KN_FM_VEL},
@@ -100,18 +109,27 @@ static const uint16_t PAGE_KN[NPG][4] = {
     [PG_PRESETS] = {KN_PRE_SOUND, KN_PRE_ENGINE, KN_NONE, KN_PRE_FAV},
     [PG_USER] = {KN_USLOT, KN_ULOAD, KN_UERASE, KN_USAVE},
     [PG_TOOLS] = {KN_CLRSQ, KN_INIT, KN_NONE, KN_NEW},
-    [PG_M_AUDIO] = {KN_LOWCUT, KN_USBA, KN_RESO, KN_NONE},
+    [PG_M_AUDIO] = {KN_LOWCUT, KN_USBA, KN_RESO, KN_HPSAFE},
     [PG_M_SEQ] = {KN_STEPADV, KN_DRPREV, KN_LAUNCH, KN_RREPL},
     [PG_NOTES] = {KN_NSEL, KN_NPITCH, KN_NMOVE, KN_NLEN},
     [PG_DGRID] = {KN_DLANE, KN_DSTEP, KN_DHIT, KN_DVEL},
-    [PG_PITCH] = {KN_SP + SP_PENV, KN_SP + SP_LFO_PIT, KN_TRANS, KN_SP + SP_GLIDE},
+    [PG_PITCH] = {KN_SP + SP_OCT, KN_SP + SP_SEMI, KN_SP + SP_FINE, KN_SP + SP_PENV},
     [PG_NAME] = {KN_NMCUR, KN_NMCHR, KN_NMPRE, KN_NMCLR},
     [PG_M_SCREEN2] = {KN_HOMEVIEW, KN_AUTOLOOP, KN_NONE, KN_NONE},
     [PG_ENV2] = {KN_SP + SP_E2_ATK, KN_SP + SP_E2_DEC, KN_SP + SP_E2_SUS, KN_SP + SP_E2_REL},
-    [PG_MOD1] = {KN_SP + SP_M1_SRC, KN_SP + SP_M1_DST, KN_SP + SP_M1_AMT, KN_NONE},
-    [PG_MOD2] = {KN_SP + SP_M2_SRC, KN_SP + SP_M2_DST, KN_SP + SP_M2_AMT, KN_NONE},
-    [PG_MOD3] = {KN_SP + SP_M3_SRC, KN_SP + SP_M3_DST, KN_SP + SP_M3_AMT, KN_NONE},
-    [PG_MOD4] = {KN_SP + SP_M4_SRC, KN_SP + SP_M4_DST, KN_SP + SP_M4_AMT, KN_NONE},
+    [PG_MOD1] = {KN_SP + SP_M1_SRC, KN_SP + SP_M1_DST, KN_SP + SP_M1_AMT, KN_SP + SP_M1_VIA},
+    [PG_MOD2] = {KN_SP + SP_M2_SRC, KN_SP + SP_M2_DST, KN_SP + SP_M2_AMT, KN_SP + SP_M2_VIA},
+    [PG_MOD3] = {KN_SP + SP_M3_SRC, KN_SP + SP_M3_DST, KN_SP + SP_M3_AMT, KN_SP + SP_M3_VIA},
+    [PG_MOD4] = {KN_SP + SP_M4_SRC, KN_SP + SP_M4_DST, KN_SP + SP_M4_AMT, KN_SP + SP_M4_VIA},
+    [PG_MOD5] = {KN_SP + SP_M5_SRC, KN_SP + SP_M5_DST, KN_SP + SP_M5_AMT, KN_SP + SP_M5_VIA},
+    [PG_MOD6] = {KN_SP + SP_M6_SRC, KN_SP + SP_M6_DST, KN_SP + SP_M6_AMT, KN_SP + SP_M6_VIA},
+    [PG_MOD7] = {KN_SP + SP_M7_SRC, KN_SP + SP_M7_DST, KN_SP + SP_M7_AMT, KN_SP + SP_M7_VIA},
+    [PG_MOD8] = {KN_SP + SP_M8_SRC, KN_SP + SP_M8_DST, KN_SP + SP_M8_AMT, KN_SP + SP_M8_VIA},
+    [PG_LFOX] = {KN_SP + SP_LFO_POL, KN_SP + SP_LFO_FADE, KN_SP + SP_LFO_DELAY, KN_SP + SP_LFO_SMOOTH},   /* MORE */
+    [PG_LFOB] = {KN_L2STYLE, KN_L2SPEED, KN_L2AMT, KN_L2TO},
+    [PG_LFOB2] = {KN_SP + SP_L2_WAVE, KN_SP + SP_L2_SYNC, KN_SP + SP_L2_TRIG, KN_SP + SP_L2_PHASE},
+    [PG_LFOB3] = {KN_SP + SP_L2_POL, KN_SP + SP_L2_FADE, KN_SP + SP_L2_DELAY, KN_SP + SP_L2_SMOOTH},
+    [PG_ENV2X] = {KN_SP + SP_E2_CURVE, KN_SP + SP_E2_LOOP, KN_NONE, KN_NONE},
     [PG_SYSTEM] = {KN_NONE, KN_NONE, KN_NONE, KN_NONE},
     [PG_DRUMS] = {KN_DR_LVL, KN_DR_REV, KN_DR_DLY, KN_NONE},
     [PG_MIDI] = {KN_MIDI + 0, KN_MIDI + 1, KN_MIDI + 2, KN_MIDI + 3},
@@ -125,7 +143,12 @@ static const uint16_t PAGE_KN[NPG][4] = {
     [PG_M_SCREEN] = {KN_DISPLAY, KN_ACCEL, KN_GRAPHS, KN_NONE},
     [PG_M_LIGHTS] = {KN_LIGHTS, KN_SCALEKEYS, KN_NONE, KN_NONE},
     [PG_M_SYSTEM] = {KN_ABOUT, KN_AUTOSAVE, KN_CPU, KN_BATT},
-    [PG_M_SYSTEM2] = {KN_FACTORY, KN_EDENTER, KN_NONE, KN_NONE},
+    [PG_M_SYSTEM2] = {KN_FACTORY, KN_EDENTER, KN_STALL, KN_PEAK},
+    [PG_M_SYSTEM3] = {KN_STKIRQ, KN_STKMAIN, KN_UIDRAW, KN_BENCH},   /* (LFO FPS: the companion's diagnostics) */
+    [PG_M_SYSTEM4] = {KN_KEYREAD, KN_KLRAW, KN_KLLIT, KN_KLCORR},   /* KEY READ, and the held key's reading */
+    [PG_MOTION] = {KN_MOLANE, KN_MOON, KN_MOGLIDE, KN_MOCLEAR},
+    [PG_LFOP] = {KN_SP + SP_LFO_VOICE, KN_SP + SP_LFO_RANGE, KN_NONE, KN_NONE},   /* VOICE */
+    [PG_LFOBP] = {KN_SP + SP_L2_VOICE, KN_NONE, KN_NONE, KN_NONE},
     [PG_EDITOR] = {KN_ED0, KN_ED1, KN_ED2, KN_ED3},
     [PG_SONG] = {KN_SLOT, KN_LOAD, KN_SAVE, KN_NEW},
     [PG_SCENE] = {KN_SCN, KN_SCN_CH, KN_SCN_PAT, KN_SCN_SND},
@@ -133,23 +156,26 @@ static const uint16_t PAGE_KN[NPG][4] = {
     [PG_REC] = {KN_RMODE, KN_RBARS, KN_RSTART, KN_RQUANT},
 };
 /* each button's pages, in the order SELECT and a second tap turn them (-1: the end) */
-#define GMAX 14
+#define GMAX 16
 static const int8_t GROUP[NGROUP][GMAX] = {
     [B_FX] = {PG_FX, PG_FILTER, PG_SLICER, PG_INSERT, PG_INSERT2, PG_DELAY, PG_REVERB, -1},
     [B_SEL] = {PG_KEY, PG_KEY2, -1},
-    [B_ENV] = {PG_ENV, PG_ENVDEST, PG_ENV2, -1},
-    [B_LFO] = {PG_LFO, PG_LFO2, PG_LFODEST, PG_MOD1, PG_MOD2, PG_MOD3, PG_MOD4, -1},
+    [B_ENV] = {PG_ENV, PG_ENVDEST, PG_ENV2, PG_ENV2X, -1},
+    [B_LFO] = {PG_LFO, PG_LFO2, PG_LFOB, PG_LFOB2, -1},   /* LFO 1 (PRESET, RATE, DEPTH, DEST), its SHAPE (WAVE, SYNC,
+                                          * RETRIG, PHASE), the same for LFO 2 */
+    [G_LFOADV] = {PG_LFOX, PG_LFOB3, PG_LFOP, PG_LFOBP, PG_LFODEST, PG_MOD1, PG_MOD2, PG_MOD3, PG_MOD4, PG_MOD5, PG_MOD6,
+                  PG_MOD7, PG_MOD8, -1},   /* ADVANCED: LFO held + SELECT */
     [B_EDIT] = {PG_EDIT1, PG_EDIT2, PG_AFILTER, PG_FM_OP, PG_FM_ENV, PG_FM_OP2, PG_LANES, PG_LANES2, PG_VOICE,
                 PG_VOICE2, PG_PITCH, -1},
     [B_GLO] = {PG_GLOBAL, PG_MASTER, PG_TEXTURE, PG_TEXTURE2, PG_DRUMS, -1},   /* the song's */
     [B_HOME] = {PG_HOME, -1},
     [B_SAVE] = {PG_PRESETS, PG_USER, PG_SONG, PG_SCENE, PG_CHAIN, PG_TOOLS, -1},
-    [B_ARP] = {PG_ARP, PG_ARP2, -1},     [B_SEQ] = {PG_PATTERN, PG_NOTES, PG_DGRID, -1},
+    [B_ARP] = {PG_ARP, PG_ARP2, -1},     [B_SEQ] = {PG_PATTERN, PG_NOTES, PG_DGRID, PG_MOTION, -1},
     [B_PLAY] = {-1}, [B_REC] = {PG_REC, -1}, [B_OCTDN] = {-1}, [B_OCTUP] = {-1},
     [G_CONF] = {-1},
     /* SETTINGS (HOME held, SHIFT + GLO): the FM-1's own, each once, in groups of pages */
     /* (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM, then MIDI, KEYS, BLUETOOTH) */
-    [G_MENU] = {PG_M_SCREEN, PG_M_SCREEN2, PG_M_LIGHTS, PG_M_AUDIO, PG_M_SEQ, PG_M_SYSTEM, PG_M_SYSTEM2, PG_MIDI, PG_MIDI56, PG_MIDI2, PG_MIDI3,
+    [G_MENU] = {PG_M_SCREEN, PG_M_SCREEN2, PG_M_LIGHTS, PG_M_AUDIO, PG_M_SEQ, PG_M_SYSTEM, PG_M_SYSTEM2, PG_M_SYSTEM3, PG_M_SYSTEM4, PG_MIDI, PG_MIDI56, PG_MIDI2, PG_MIDI3,
                 PG_C_KEYS, PG_C_BT, -1},
 };
 static const char *set_group(uint32_t pg)   /* a SETTINGS page's group */
@@ -241,6 +267,15 @@ static struct {
     uint8_t copy_mode, save_keys;        /* the SAVE layer: COPY picked; scene keys pressed this hold */
     uint8_t scn, scn_ch, cs;             /* the SCENE and CHAIN pages' cursors */
     uint16_t go_id;
+    uint8_t l1_to[NCH], l1_to_set;
+    uint8_t fine;                        /* a knob turned with OCT- held (encoders_input): FINE, a tenth a detent */
+    uint32_t draw_us, frame_us;          /* a frame's drawing and the time between frames, averaged (us; SYSTEM 3) */
+    uint16_t lfo_fps, lfo_frames;        /* the LFO picture's redraws a second (SYSTEM 3), and this second's so far */
+    uint8_t lfo_on_all;                  /* (this second: the picture on all through) */
+    uint32_t lfo_fps_t, lfo_rows;        /* (lfo_rows: LFO picture redraws, counted) */
+    int8_t lfo_base[NCH][2];             /* the PRESET each LFO last took (-1 none), shown with a * once tweaked */
+    uint16_t lfo_bsnd[NCH][2];           /* (the sound it was taken on: engine << 8 | preset; another sound: none) */
+    uint8_t mo_lane;                     /* SEQ > MOTION: the lane shown (of seq_motion_lanes) */       /* LFO 1's TO: the route chosen, each channel (bit: chosen) */
     uint32_t go_t;
     int32_t turns[NE];
     uint32_t input_t;                    /* the last input (the autosave waits for quiet) */
@@ -249,6 +284,7 @@ static struct {
     uint8_t theme_drawn;
     uint8_t mode_drawn;                  /* what the rows' band showed: 0 rows, 1 tiles, 2 LIST, 3 a graph */
 } ui;
+static int shift_held(void);
 
 static void ui_redraw_all(void) { ui.theme_drawn = 0xFF; }
 
@@ -284,6 +320,13 @@ static void signed_text(int32_t v, char *b)  /* +1, 0, -1 */
     int_text(v, b);
 }
 
+static void int_text(int32_t v, char *b);
+static void int_cat(char *d, int32_t v)   /* a number after d's text */
+{
+    char t[12];
+    int_text(v, t);
+    text_cat(d, t);
+}
 static void copy_text(char *d, const char *s, uint32_t n)
 {
     uint32_t i;
@@ -773,10 +816,33 @@ void ui_editor_focus(uint32_t ch, const char *title, uint32_t tlen, const uint16
     editor_open(0);
 }
 
+/* and a line on what the knob turned does, at its value now: the LFOs' (the screen's message line) */
+static const char *lfo_hint(uint32_t sp, int32_t v)
+{
+    static const char *const WAVE[8] = {"SMOOTH UP AND DOWN", "STRAIGHT UP AND DOWN", "RISES, THEN DROPS",
+                                        "JUMPS HIGH AND LOW", "A NEW STEP A CYCLE", "WANDERS SMOOTHLY",
+                                        "DROPS, THEN RISES", "SLOW RANDOM DRIFT"};
+    switch (sp) {
+    case SP_LFO_RATE: case SP_L2_RATE: return "HOW FAST IT MOVES";
+    case SP_LFO_WAVE: case SP_L2_WAVE: return WAVE[v & 7];
+    case SP_LFO_SYNC: case SP_L2_SYNC: return v ? "FOLLOWS THE TEMPO" : "FREE: SET BY RATE";
+    case SP_LFO_TRIG: case SP_L2_TRIG:
+        return v == 0 ? "RESTARTS EACH NOTE" : v == 1 ? "RUNS ON FREELY" : "ONE CYCLE, THEN HOLDS";
+    case SP_LFO_POL: case SP_L2_POL: return v ? "ONLY UPWARDS" : "UP AND DOWN";
+    case SP_LFO_PHASE: case SP_L2_PHASE: return "WHERE A NOTE STARTS IT";
+    case SP_LFO_VOICE: case SP_L2_VOICE: return v ? "ONE PER NOTE" : "ONE FOR ALL NOTES";
+    case SP_LFO_FADE: case SP_L2_FADE: return v ? "FADES IN OVER THIS" : "IN AT ONCE";
+    case SP_LFO_DELAY: case SP_L2_DELAY: return v ? "WAITS AFTER A NOTE" : "STARTS WITH THE NOTE";
+    case SP_LFO_SMOOTH: case SP_L2_SMOOTH: return v ? "ROUNDS OFF EDGES" : "EDGES AS THEY ARE";
+    default: return 0;
+    }
+}
+
 static const char *kn_label(uint32_t id)
 {
     if (id >= KN_ED0 && id <= KN_ED3)
         return ed_label(id - KN_ED0);
+
     static const char *const L[] = {
         [KN_SWING] = "SWING", [KN_LEVEL] = "LEVEL", [KN_BARS] = "BARS", [KN_DIV] = "DIV", [KN_PATIDX] = "PATTERN",
         [KN_BPM] = "BPM", [KN_CLICK] = "CLICK", [KN_LAUNCH] = "LAUNCH", [KN_MODE] = "PLAY", [KN_ROOT] = "ROOT",
@@ -802,6 +868,10 @@ static const char *kn_label(uint32_t id)
         [KN_ULOAD] = "LOAD", [KN_UERASE] = "ERASE", [KN_USAVE] = "SAVE", [KN_CLRSQ] = "CLRSQ", [KN_INIT] = "INIT",
         [KN_NMCUR] = "CURSOR", [KN_NMCHR] = "CHAR", [KN_NMPRE] = "NAME", [KN_NMCLR] = "CLEAR",
         [KN_HOMEVIEW] = "HOME", [KN_AUTOLOOP] = "AUTOLP", [KN_FACTORY] = "RESET", [KN_BATT] = "BATTERY", [KN_EDENTER] = "EDITOR",
+        [KN_STALL] = "STALL", [KN_PEAK] = "PEAK", [KN_STKIRQ] = "IRQ", [KN_STKMAIN] = "MAIN", [KN_UIDRAW] = "DRAW", [KN_LFOFPS] = "LFO FPS", [KN_HPSAFE] = "HP SAFE", [KN_KEYREAD] = "KEY READ", [KN_KLRAW] = "RAW", [KN_KLLIT] = "LIT", [KN_KLCORR] = "READ", [KN_BENCH] = "BENCH", [KN_L1TO] = "DEST", [KN_L1AMT] = "DEPTH",
+        [KN_L2TO] = "DEST", [KN_L2AMT] = "DEPTH", [KN_L1STYLE] = "PRESET", [KN_L1SPEED] = "RATE",
+        [KN_L2STYLE] = "PRESET", [KN_L2SPEED] = "RATE",
+        [KN_MOLANE] = "LANE", [KN_MOON] = "ON", [KN_MOGLIDE] = "GLIDE", [KN_MOCLEAR] = "CLEAR",
         [KN_LOWCUT] = "LOWCUT", [KN_USBA] = "USB", [KN_RESO] = "RESO", [KN_STEPADV] = "ADVANCE", [KN_NSEL] = "NOTE#", [KN_NPITCH] = "PITCH",
         [KN_NMOVE] = "MOVE", [KN_NLEN] = "LENGTH", [KN_DLANE] = "LANE", [KN_DSTEP] = "STEP", [KN_DHIT] = "HIT",
         [KN_DVEL] = "VEL",
@@ -838,17 +908,397 @@ static const char *kn_label(uint32_t id)
 static void on_off(int v, char *out) { copy_text(out, v ? "ON" : "OFF", 8); }
 
 /* the value as text, and where it is in its range (0..255) */
+/* ---- the LFOs' own routes: TO and AMT on their pages (LFO 1: its LFO DEST; LFO 2: a mod slot of its own) ---- */
+static const uint8_t L1_ROUTE[4] = {SP_LFO_PIT, SP_LFO_FLT, SP_LFO_SHP, SP_LFO_AMP};
+static const char *const L1_TO[4] = {"PIT", "FLT", "SHP", "AMP"};
+static uint32_t slot_id(uint32_t j, uint32_t part)   /* slot j (0..7)'s SRC (0), DEST (1), AMT (2) or VIA (3) */
+{
+    return part == 3u ? SP_M1_VIA + j : j < 4u ? SP_M1_SRC + 3u * j + part : SP_M5_SRC + 3u * (j - 4u) + part;
+}
+static uint32_t l1_to(uint32_t ch)       /* the route LFO 1's TO shows: the one chosen, else the first that is on */
+{
+    uint32_t k;
+    if (ui.l1_to_set & 1u << ch)
+        return ui.l1_to[ch] & 3u;
+    for (k = 0; k < 4u; k++)
+        if (synth_param(ch, L1_ROUTE[k]))
+            return k;
+    return 0;
+}
+static int l2_slot(uint32_t ch, int make)   /* LFO 2's slot: one with LFO2 as its source (one on, first); none, -1;
+                                              * make: MOD 8 if it is free, else the last free one, made LFO 2's */
+{
+    int j, any = -1;
+    for (j = 0; j < SYN_SLOTS; j++)
+        if (synth_param(ch, slot_id((uint32_t)j, 0)) == MS_LFO2) {
+            if (synth_param(ch, slot_id((uint32_t)j, 1)) && synth_param(ch, slot_id((uint32_t)j, 2)))
+                return j;
+            any = any < 0 ? j : any;
+        }
+    if (any >= 0 || !make)
+        return any;
+    for (j = SYN_SLOTS - 1; j >= 0; j--)
+        if (!synth_param(ch, slot_id((uint32_t)j, 0)) || !synth_param(ch, slot_id((uint32_t)j, 1))
+            || !synth_param(ch, slot_id((uint32_t)j, 2))) {
+            synth_param_set(ch, slot_id((uint32_t)j, 0), MS_LFO2);
+            synth_param_set(ch, slot_id((uint32_t)j, 3), MV_OFF);
+            return j;
+        }
+    return -1;
+}
+static int lfo_heard(uint32_t ch, uint32_t two)   /* the LFO reaches something (a route with an amount) */
+{
+    uint32_t j;
+    if (!two)
+        for (j = 0; j < 4u; j++)
+            if (synth_param(ch, L1_ROUTE[j]))
+                return 1;
+    for (j = 0; j < SYN_SLOTS; j++)
+        if (synth_param(ch, slot_id(j, 0)) == (int32_t)(two ? MS_LFO2 : MS_LFO) && synth_param(ch, slot_id(j, 1))
+            && synth_param(ch, slot_id(j, 2)))
+            return 1;
+    return 0;
+}
+/* ---- the LFO's simple page: where it goes (TO) and how far (AMOUNT), and its STYLEs, the recipes that set it all ----
+ * TO is one of five: PITCH, FILTER, SHAPE, VOLUME (LFO 1: its LFO DEST routes; LFO 2: its slot), PAN (a slot, either
+ * LFO). AMOUNT 0..63: 0 off */
+enum { TG_PITCH, TG_FILTER, TG_SHAPE, TG_VOLUME, TG_PAN, NTGT };
+static const char *const TGT_NAME[NTGT] = {"PITCH", "CUTOFF", "SHAPE", "AMP", "PAN"};
+static const char *const TGT_KNOB[NTGT] = {"PITCH", "CUT", "SHAPE", "AMP", "PAN"};   /* (on the knob: CUT, as ever) */
+static const uint8_t TGT_MT[NTGT] = {MT_PIT, MT_CUT, MT_SHP, MT_AMP, MT_PAN};
+static int lfo_slot(uint32_t ch, uint32_t src, int make)   /* a slot with src (LFO, LFO2): its, or a free one */
+{
+    int j;
+    for (j = SYN_SLOTS - 1; j >= 0; j--)
+        if (synth_param(ch, slot_id((uint32_t)j, 0)) == (int32_t)src && synth_param(ch, slot_id((uint32_t)j, 1)))
+            return j;
+    if (!make)
+        return -1;
+    for (j = SYN_SLOTS - 1; j >= 0; j--)
+        if (!synth_param(ch, slot_id((uint32_t)j, 0)) || !synth_param(ch, slot_id((uint32_t)j, 1))
+            || !synth_param(ch, slot_id((uint32_t)j, 2))) {
+            synth_param_set(ch, slot_id((uint32_t)j, 0), src);
+            synth_param_set(ch, slot_id((uint32_t)j, 3), MV_OFF);
+            return j;
+        }
+    return -1;
+}
+static int32_t lfo_target(uint32_t ch, uint32_t two, int32_t *amt)   /* where it goes (TG_*), -1 nowhere; how far */
+{
+    int j = lfo_slot(ch, two ? MS_LFO2 : MS_LFO, 0);
+    uint32_t k;
+    *amt = 0;
+    if (!two)
+        for (k = 0; k < 4u; k++)
+            if (synth_param(ch, L1_ROUTE[k])) {
+                *amt = synth_param(ch, L1_ROUTE[k]);
+                *amt = *amt < 0 ? -*amt : *amt;
+                return k == 1u ? TG_FILTER : k == 2u ? TG_SHAPE : k == 3u ? TG_VOLUME : TG_PITCH;
+            }
+    if (j >= 0 && synth_param(ch, slot_id((uint32_t)j, 2))) {
+        int32_t dst = synth_param(ch, slot_id((uint32_t)j, 1)), h = synth_param_hr(ch, slot_id((uint32_t)j, 2));
+        h = h < 0 ? -h : h;              /* (its amount in tenths: the DEPTH it was set from, lfo_route, exactly) */
+        *amt = (h + 5) / 10;
+        if (dst == MT_PIT)               /* (a slot's PIT: 63 two octaves, lfo_route halves it) */
+            *amt = clamp((h * 2 + 5) / 10, 0, 63);
+        for (k = 0; k < NTGT; k++)
+            if (TGT_MT[k] == dst)
+                return (int32_t)k;
+        if (dst >= MT_E1 && dst <= MT_E8)   /* (an engine's tone value: its "filter", lfo_route) */
+            *amt = clamp((h * 5 + 15) / 30, 0, 63);
+        return TG_FILTER;                /* (a slot elsewhere: shown as its nearest, FILTER) */
+    }
+    return -1;
+}
+static void lfo_route(uint32_t ch, uint32_t two, uint32_t tg, int32_t amt)   /* the LFO to tg, amt; its other off */
+{
+    uint32_t k;
+    int j;
+    if (!two)
+        for (k = 0; k < 4u; k++)
+            synth_param_set(ch, L1_ROUTE[k], 0);
+    j = lfo_slot(ch, two ? MS_LFO2 : MS_LFO, 0);
+    if (j >= 0)
+        synth_param_set(ch, slot_id((uint32_t)j, 2), 0);
+    {                                    /* (an engine with no cutoff of its own: its tone value is its filter) */
+        static const int8_t TONE_E[14] = {-1, 2, 2, 7, 4, -1, -1, 3, 7, -1, -1, 5, -1, -1};
+        int8_t te = TONE_E[synth_sound(ch)->engine % 14u];
+        if (tg == TG_FILTER && te >= 0) {
+            if ((j = lfo_slot(ch, two ? MS_LFO2 : MS_LFO, 1)) >= 0) {
+                synth_param_set(ch, slot_id((uint32_t)j, 1), MT_E1 + te);
+                synth_param_set_hr(ch, slot_id((uint32_t)j, 2), amt * 6);   /* (E: 63 the value's whole range; in
+                                          * tenths, 3/5 of the DEPTH, so each DEPTH is its own) */
+            }
+            return;
+        }
+    }
+    if (!two && tg != TG_PAN && tg != TG_VOLUME) {   /* (LFO 1: its own routes, PIT FLT SHP; VOLUME through a slot,
+                                          * as LFO 2: the level swings both ways, as loud on the whole) */
+        static const uint8_t R[3] = {SP_LFO_PIT, SP_LFO_FLT, SP_LFO_SHP};
+        synth_param_set(ch, R[tg == TG_FILTER ? 1 : tg == TG_SHAPE ? 2 : 0], amt);
+        return;
+    }
+    if ((j = lfo_slot(ch, two ? MS_LFO2 : MS_LFO, 1)) < 0) {
+        app_say("LFO", "NO FREE SLOT");
+        return;
+    }
+    synth_param_set(ch, slot_id((uint32_t)j, 1), TGT_MT[tg]);
+    synth_param_set_hr(ch, slot_id((uint32_t)j, 2), tg == TG_PITCH ? amt * 5 : amt * 10);   /* (a slot's PIT: 63 two
+                                          * octaves, half the DEPTH, in tenths) */
+}
+static uint32_t lfo_depth_id(uint32_t ch, uint32_t two)   /* the parameter its DEPTH is kept in (SP_N none) */
+{
+    uint32_t k;
+    int j;
+    if (!two)
+        for (k = 0; k < 4u; k++)
+            if (synth_param(ch, L1_ROUTE[k]))
+                return L1_ROUTE[k];
+    j = lfo_slot(ch, two ? MS_LFO2 : MS_LFO, 0);
+    return j >= 0 && synth_param(ch, slot_id((uint32_t)j, 2)) ? slot_id((uint32_t)j, 2) : SP_N;
+}
+/* the STYLEs: a wave, a speed (Hz, or a note length synced), how it starts, where it goes and how far */
+typedef struct {
+    const char *name, *hint, *knob;      /* (knob: its name as the knob has room for it) */
+    uint8_t wave, sync, trig, pol, smooth, each, tg, amt;
+    float hz;
+} lfo_style_t;
+static const lfo_style_t STYLE[] = {   /* (the PRESET knob: the names a sound designer knows) */
+    {"VIBRATO", "PITCH WAVERS GENTLY", "VIB", 0, 0, 0, 0, 0, 0, TG_PITCH, 3, 5.5f},
+    {"TREMOLO", "VOLUME RISES AND FALLS", "TREM", 0, 0, 1, 0, 0, 0, TG_VOLUME, 30, 6.0f},
+    {"WOBBLE", "FILTER OPENS AND CLOSES", "WOB", 0, 6, 0, 0, 0, 0, TG_FILTER, 40, 0},
+    {"SWEEP", "SLOW FILTER RISE, FALL", "SWEEP", 1, 0, 0, 0, 0, 0, TG_FILTER, 55, 0.35f},
+    {"AUTOPAN", "PANS LEFT AND RIGHT", "A-PAN", 0, 0, 1, 0, 0, 0, TG_PAN, 32, 0.5f},
+    {"S&H", "RANDOM FILTER STEPS", "S&H", 4, 8, 1, 0, 0, 0, TG_FILTER, 50, 0},
+    {"DRIFT", "NOTES WANDER, ANALOG", "DRIFT", 7, 0, 1, 0, 20, 1, TG_PITCH, 6, 1.0f},
+    {"GATE", "VOLUME CHOPS IN TIME", "GATE", 3, 8, 0, 0, 8, 0, TG_VOLUME, 44, 0},
+};
+#define NSTYLE ((int32_t)(sizeof STYLE / sizeof STYLE[0]))
+static int32_t lfo_rate_of(uint32_t ch, uint32_t two, float hz)   /* RATE for hz on this LFO's range */
+{
+    int wide = two || synth_param(ch, SP_LFO_RANGE);
+    float r = wide ? 8.92f * fm_log2f(hz / 0.01f) : 14.0f * fm_log2f(hz / 0.05f);
+    return clamp((int32_t)(r + 0.5f), 0, 127);
+}
+static void lfo_apply(uint32_t ch, uint32_t two, uint32_t r)   /* STYLE r: the LFO as the recipe has it */
+{
+    const lfo_style_t *st = &STYLE[r % (uint32_t)NSTYLE];
+    uint32_t e = synth_sound(ch)->engine, tg = st->tg;
+    (void)e;
+    synth_param_set(ch, two ? SP_L2_WAVE : SP_LFO_WAVE, st->wave);
+    synth_param_set(ch, two ? SP_L2_SYNC : SP_LFO_SYNC, st->sync);
+    if (!st->sync)
+        synth_param_set(ch, two ? SP_L2_RATE : SP_LFO_RATE, lfo_rate_of(ch, two, st->hz));
+    synth_param_set(ch, two ? SP_L2_TRIG : SP_LFO_TRIG, st->trig);
+    synth_param_set(ch, two ? SP_L2_POL : SP_LFO_POL, st->pol);
+    synth_param_set(ch, two ? SP_L2_SMOOTH : SP_LFO_SMOOTH, st->smooth);
+    synth_param_set(ch, two ? SP_L2_VOICE : SP_LFO_VOICE, st->each);
+    synth_param_set(ch, two ? SP_L2_PHASE : SP_LFO_PHASE, 0);
+    synth_param_set(ch, two ? SP_L2_FADE : SP_LFO_FADE, 0);
+    synth_param_set(ch, two ? SP_L2_DELAY : SP_LFO_DELAY, 0);
+    lfo_route(ch, two, tg, st->amt);
+    ui.lfo_base[ch % NCH][two & 1u] = (int8_t)(r % (uint32_t)NSTYLE);
+    ui.lfo_bsnd[ch % NCH][two & 1u] = (uint16_t)(synth_sound(ch)->engine << 8 | synth_sound(ch)->preset);
+}
+static int32_t lfo_style(uint32_t ch, uint32_t two);
+/* the PRESET an LFO started from (its last, while the sound is the one it was taken on; else the one its wave, timing
+ * and target match), -1 none; *tweaked: a value moved since (the rate, the depth, the phase, a fade, a slew ..) */
+static int32_t lfo_from(uint32_t ch, uint32_t two, int *tweaked)
+{
+    int32_t b = ui.lfo_base[ch % NCH][two & 1u], am, tg;
+    const lfo_style_t *st;
+    if (b < 0 || b >= NSTYLE
+        || ui.lfo_bsnd[ch % NCH][two & 1u] != (uint16_t)(synth_sound(ch)->engine << 8 | synth_sound(ch)->preset))
+        b = lfo_style(ch, two);
+    *tweaked = 0;
+    if (b < 0)
+        return -1;
+    st = &STYLE[b];
+    tg = lfo_target(ch, two, &am);
+    if (lfo_style(ch, two) != b || synth_param(ch, two ? SP_L2_SYNC : SP_LFO_SYNC) != st->sync
+        || (!st->sync && synth_param_hr(ch, two ? SP_L2_RATE : SP_LFO_RATE) != lfo_rate_of(ch, two, st->hz) * 10)
+        || synth_param(ch, two ? SP_L2_SMOOTH : SP_LFO_SMOOTH) != st->smooth
+        || synth_param(ch, two ? SP_L2_PHASE : SP_LFO_PHASE) || synth_param(ch, two ? SP_L2_FADE : SP_LFO_FADE)
+        || synth_param(ch, two ? SP_L2_DELAY : SP_LFO_DELAY) || tg != st->tg || am != st->amt)
+        *tweaked = 1;
+    else {                               /* (the depth to the tenth, as lfo_route set it) */
+        uint32_t di = lfo_depth_id(ch, two);
+        int32_t h = di < SP_N ? synth_param_hr(ch, di) : 0, dst = 0, want = st->amt * 10, j;
+        for (j = 0; j < SYN_SLOTS; j++)
+            if (slot_id((uint32_t)j, 2) == di)
+                dst = synth_param(ch, slot_id((uint32_t)j, 1));
+        if (dst == MT_PIT)
+            want = st->amt * 5;
+        else if (dst >= MT_E1 && dst <= MT_E8)
+            want = st->amt * 6;
+        if (di < SP_N && synth_param_fine(ch, di) && (h < 0 ? -h : h) != want)
+            *tweaked = 1;
+    }
+    return b;
+}
+static int32_t lfo_style(uint32_t ch, uint32_t two)   /* the STYLE it is (its wave, timing, target), -1 CUSTOM */
+{
+    int32_t r, am, tg = lfo_target(ch, two, &am);
+    for (r = 0; r < NSTYLE; r++) {
+        const lfo_style_t *st = &STYLE[r];
+        if (synth_param(ch, two ? SP_L2_WAVE : SP_LFO_WAVE) == st->wave
+            && !synth_param(ch, two ? SP_L2_SYNC : SP_LFO_SYNC) == !st->sync
+            && synth_param(ch, two ? SP_L2_TRIG : SP_LFO_TRIG) == st->trig
+            && synth_param(ch, two ? SP_L2_POL : SP_LFO_POL) == st->pol
+            && synth_param(ch, two ? SP_L2_VOICE : SP_LFO_VOICE) == st->each
+            && tg == st->tg)
+            return r;
+    }
+    return -1;
+}
+static void lfo_speed(uint32_t ch, uint32_t two, int32_t s, int32_t d, int fine)   /* RATE: the rate, or the note
+                                          * length; fine: a tenth a detent */
+{
+    int32_t sy = synth_param(ch, two ? SP_L2_SYNC : SP_LFO_SYNC), k;
+    uint32_t rid = two ? SP_L2_RATE : SP_LFO_RATE;
+    char t[12];
+    if (sy) {                            /* synced: the note lengths, slow to fast (dotted, straight, triplet), never
+                                          * off from here (SHAPE's SYNC turns it off) */
+        k = synth_sync_step(sy, s);
+        synth_param_set(ch, two ? SP_L2_SYNC : SP_LFO_SYNC, k ? k : sy);
+        synth_param_text(ch, two ? SP_L2_SYNC : SP_LFO_SYNC, synth_param(ch, two ? SP_L2_SYNC : SP_LFO_SYNC), t);
+        app_say(t, "A CYCLE THIS NOTE LENGTH");
+    } else {
+        if (fine)
+            synth_param_turn_fine(ch, rid, d);
+        else
+            synth_param_turn(ch, rid, d);
+        synth_text_fine(fine);
+        synth_param_text_hr(ch, rid, synth_param_hr(ch, rid), t);
+        app_say(t, fine ? "FINE: HOW FAST IT MOVES" : "HOW FAST IT MOVES");
+    }
+}
+
+/* an LFO touched on a sound where it reaches nothing: a route of its own, so it is heard (LFO 1 a little vibrato,
+ * LFO 2 a little tremolo), said on the screen; never on a sound that has one, so the factory sounds stay as they are */
+static void lfo_wake(uint32_t ch, uint32_t two)
+{
+    int j;
+    if (lfo_heard(ch, two))
+        return;
+    (void)j;
+    lfo_apply(ch, two, two ? 1u : 0u);   /* (LFO 1 VIBRATO, LFO 2 TREMOLO) */
+    app_say(two ? "LFO 2" : "LFO", two ? "TREMOLO: VOLUME RISES AND FALLS" : "VIBRATO: PITCH WAVERS GENTLY");
+}
+
+/* a knob whose parameter does nothing on this sound as it is: drawn dim, so a turn that is not heard is not a mystery
+ * (tests/audible_test.py found them): FM6's and a kit's ADSR (their operators', their pads' own envelopes are used), a
+ * value the engine leaves unused, the channel filter's CUT and RES with FILTER OFF, DTUNE but in UNI, SPRD in MONO, a mod slot's AMT and VIA while its
+ * SRC or DEST is OFF, ENV 2 while no slot takes it */
+static int kn_unused(uint32_t id)
+{
+    uint32_t ch = set.channel, sp, e = synth_sound(ch)->engine, j;
+    int32_t lo, hi;
+    if (!((id >= KN_SP && id < KN_SP + SP_N) || (id >= KN_EK && id < KN_EK + 4u) || (id >= KN_EP && id < KN_EP + 8u)))
+        return 0;
+    sp = id >= KN_EP ? SP_E0 + id - KN_EP : id >= KN_EK ? synth_knob_param(ch, id - KN_EK) : id - KN_SP;
+    if ((e == 1u || e == 12u) && (sp == SP_ATK || sp == SP_DEC || sp == SP_SUS || sp == SP_REL || sp == SP_ENV_CURVE))
+        return 1;
+    if (sp >= SP_E0 && sp <= SP_E7) {
+        synth_param_range(ch, sp, &lo, &hi);
+        return lo == hi;
+    }
+    if ((sp == SP_CUT || sp == SP_RES) && !synth_param(ch, SP_FLT))
+        return 1;
+    if ((sp == SP_OCT || sp == SP_SEMI || sp == SP_FINE) && (e == 11u || e == 12u))
+        return 1;                        /* (SLICE, DRUM: the keys pick slices and pads; their TUNE tunes them) */
+    if (sp == SP_DTUNE && synth_param(ch, SP_MONO) != 3)   /* (DTUNE: UNI's; SPRD: more voices than one) */
+        return 1;
+    if (sp == SP_SPREAD && (synth_param(ch, SP_MONO) == 1 || synth_param(ch, SP_MONO) == 2))
+        return 1;
+    if (sp == SP_PRIO && synth_param(ch, SP_MONO) != 1 && synth_param(ch, SP_MONO) != 2)
+        return 1;                        /* (PRIO: which held note a MONO, LEG sound plays) */
+    for (j = 0; j < SYN_SLOTS; j++)
+        if (sp == slot_id(j, 2) || sp == slot_id(j, 3))
+            return !synth_param(ch, slot_id(j, 0)) || !synth_param(ch, slot_id(j, 1))
+                   || (sp == slot_id(j, 3) && !synth_param(ch, slot_id(j, 2)));
+    if ((sp >= SP_E2_ATK && sp <= SP_E2_REL) || sp == SP_E2_CURVE || sp == SP_E2_LOOP) {
+        for (j = 0; j < SYN_SLOTS; j++)
+            if (synth_param(ch, slot_id(j, 0)) == MS_ENV2 && synth_param(ch, slot_id(j, 1))
+                && synth_param(ch, slot_id(j, 2)))
+                return 0;
+        return 1;
+    }
+    return 0;
+}
+
 static uint32_t kn_value(uint32_t id, char *out)
 {
+    synth_text_fine(shift_held() || ui.fine);   /* (FINE: the decimal shown, at .0 too) */
     uint32_t ch = set.channel;
     const pat_t *p = seq_pat(ch);
     int32_t v = 0, lo = 0, hi = 1;
     out[0] = 0;
-    if ((id >= KN_SP && id < KN_SP + SP_N) || (id >= KN_EK && id < KN_EK + 4u) || (id >= KN_EP && id < KN_EP + 8u)) {
+    if (id >= KN_MOLANE && id <= KN_MOCLEAR) {   /* SEQ > MOTION */
+        uint8_t ids[MO_LANES];
+        uint32_t n = seq_motion_lanes(ch, ids), fl;
+        if (!n) {
+            copy_text(out, id == KN_MOLANE ? "NONE" : "-", 8);
+            return 0;
+        }
+        ui.mo_lane = (uint8_t)(ui.mo_lane % n);
+        fl = seq_motion_flags(ch, ids[ui.mo_lane]);
+        if (id == KN_MOLANE) {
+            copy_text(out, synth_param_label(ch, ids[ui.mo_lane]), 8);
+            v = (int32_t)ui.mo_lane;
+            hi = (int32_t)n - 1;
+        } else if (id == KN_MOON) {
+            on_off(!(fl & MO_OFF), out);
+            v = !(fl & MO_OFF);
+        } else if (id == KN_MOGLIDE) {
+            on_off(!(fl & MO_STEP), out);
+            v = !(fl & MO_STEP);
+        } else {
+            copy_text(out, "GO", 8);
+            return 0;
+        }
+    } else if (id >= KN_L1TO && id <= KN_L2SPEED) {   /* the LFO's own page */
+        uint32_t two = id == KN_L2TO || id == KN_L2AMT || id == KN_L2STYLE || id == KN_L2SPEED;
+        int32_t am, tg = lfo_target(ch, two, &am), st;
+        if (id == KN_L1STYLE || id == KN_L2STYLE) {
+            int tw;
+            st = lfo_from(ch, two, &tw);
+            copy_text(out, st < 0 ? "CUSTOM" : STYLE[st].knob, 8);
+            if (st >= 0 && tw)
+                text_cat(out, "*");      /* (tweaked since: its values moved on from the preset's) */
+            v = st < 0 ? NSTYLE : st;
+            hi = NSTYLE;
+        } else if (id == KN_L1SPEED || id == KN_L2SPEED) {
+            uint32_t sp = two ? SP_L2_RATE : SP_LFO_RATE;
+            if (synth_param(ch, two ? SP_L2_SYNC : SP_LFO_SYNC))
+                sp = two ? SP_L2_SYNC : SP_LFO_SYNC;   /* (synced: the note length) */
+            v = synth_param(ch, sp);
+            synth_param_range(ch, sp, &lo, &hi);
+            synth_param_text_hr(ch, sp, synth_param_hr(ch, sp), out);
+        } else if (id == KN_L1AMT || id == KN_L2AMT) {
+            uint32_t di = lfo_depth_id(ch, two);
+            v = tg < 0 ? 0 : am;
+            hi = 63;
+            if (!v && (di >= SP_N || !synth_param_hr(ch, di)))
+                copy_text(out, "OFF", 8);
+            else if (di < SP_N && synth_param_fine(ch, di) && (shift_held() || synth_param_hr(ch, di) % 10))
+                synth_param_text_hr(ch, di, synth_param_hr(ch, di) * (synth_param_hr(ch, di) < 0 ? -1 : 1)
+                                           , out);
+            else
+                int_text(v, out);
+        } else {
+            copy_text(out, tg < 0 ? "-" : TGT_KNOB[tg], 8);
+            v = tg < 0 ? 0 : tg;
+            hi = NTGT - 1;
+        }
+    } else if ((id >= KN_SP && id < KN_SP + SP_N) || (id >= KN_EK && id < KN_EK + 4u) || (id >= KN_EP && id < KN_EP + 8u)) {
         uint32_t sp = id >= KN_EP ? SP_E0 + id - KN_EP : id >= KN_EK ? synth_knob_param(ch, id - KN_EK) : id - KN_SP;
         v = synth_param(ch, sp);
         synth_param_range(ch, sp, &lo, &hi);
-        synth_param_text(ch, sp, v, out);
+        if (synth_param_fine(ch, sp))    /* (with its tenths, in its units; OCT- held: the decimal at .0 too) */
+            synth_param_text_hr(ch, sp, synth_param_hr(ch, sp), out);
+        else
+            synth_param_text(ch, sp, v, out);
     } else if (id >= KN_FX && id < KN_FX + FX_N) {
         synth_fx_text(id - KN_FX, out);
         return (uint32_t)synth_fx_pos(id - KN_FX);
@@ -1009,6 +1459,83 @@ static uint32_t kn_value(uint32_t id, char *out)
         case KN_AUTOLOOP: v = !prefs.loop_manual; on_off(v, out); break;
         case KN_FACTORY: copy_text(out, ui.fr_arm ? "PLAY 3S" : "TURN", 8); return 0;
         case KN_EDENTER: copy_text(out, "OPEN", 8); return 0;
+        case KN_STALL:                   /* stalls, the longest in ms */
+            int_text((int32_t)dg.stalls, out);
+            text_cat(out, " ");
+            int_cat(out, (int32_t)((dg.stall_max_us + 500u) / 1000u));
+            text_cat(out, "MS");
+            return 0;
+        case KN_KEYREAD:                 /* KEY READ: COMPENSATE (lights on, their pull taken off), BLANK (as before) */
+            copy_text(out, prefs.key_read ? "BLANK" : "COMP", 8);
+            v = prefs.key_read;
+            hi = 1;
+            break;
+        case KN_KLRAW: case KN_KLLIT: case KN_KLCORR: {   /* the held key's last reading: raw, its column's LEDs lit,
+                                          * corrected (a key held: its number; none: -) */
+            touch_kl_t kv;
+            touch_kl_view(&kv);
+            if (!touch_down(kv.key)) {
+                copy_text(out, "-", 8);
+                return 0;
+            }
+            if (id == KN_KLLIT) {
+                int_text(kv.nlit, out);
+                text_cat(out, kv.dark ? " DARK" : " LIT");
+            } else
+                int_text(id == KN_KLRAW ? kv.raw : kv.corr, out);
+            return 0;
+        }
+        case KN_HPSAFE: {                /* HEADPHONE SAFE: AUTO (with headphones in), ON, OFF */
+            static const char *const N[3] = {"AUTO", "ON", "OFF"};
+            copy_text(out, N[prefs.hp_safe % 3u], 8);
+            v = prefs.hp_safe;
+            hi = 2;
+            break;
+        }
+        case KN_UIDRAW:                  /* a frame's drawing, ms (averaged), and the frames a second */
+            int_text((int32_t)(ui.draw_us / 1000u), out);
+            text_cat(out, ".");
+            int_cat(out, (int32_t)(ui.draw_us / 100u % 10u));
+            text_cat(out, "MS");
+            return 0;
+        case KN_LFOFPS:                  /* the LFO picture's redraws a second, the last whole second it was on (-: not
+                                          * yet shown) */
+            if (ui.lfo_fps)
+                int_text(ui.lfo_fps, out);
+            else
+                copy_text(out, "-", 8);
+            return 0;
+        case KN_STKIRQ: case KN_STKMAIN: {   /* the stack's deepest use, % of its size (-: not measured) */
+            int k = id == KN_STKIRQ ? PLAT_STK_IRQ : PLAT_STK_MAIN;
+            int32_t u = nw_stack_used(k);
+            if (u < 0) {
+                copy_text(out, "-", 8);
+                return 0;
+            }
+            int_text((u * 100 + nw_stack_size(k) - 1) / nw_stack_size(k), out);
+            text_cat(out, "%");
+            return 0;
+        }
+        case KN_BENCH: {                 /* the benchmark: TURN (never run), its seconds while it runs, PASS / FAIL and
+                                          * its slowest block */
+            uint32_t st = synth_bench(0);
+            if (st == 0u)
+                copy_text(out, "TURN", 8);
+            else if (st == 1u) {
+                int_text((int32_t)synth_bench(3), out);
+                text_cat(out, "S");
+            } else {
+                copy_text(out, st == 2u ? "OK " : "BAD ", 8);
+                int_cat(out, (int32_t)((synth_bench(1) + 5u) / 10u));
+                text_cat(out, "%");
+            }
+            return 0;
+        }
+        case KN_PEAK:                    /* the render's longest, % of its block; the late blocks */
+            int_text((int32_t)((dg.peak_pm + 5u) / 10u), out);
+            text_cat(out, "% X");
+            int_cat(out, (int32_t)diag_xruns());
+            return 0;
         case KN_ED0: case KN_ED1: case KN_ED2: case KN_ED3:
             if (!ed_value(id - KN_ED0, out, &v, &lo, &hi))
                 return 0;
@@ -1231,7 +1758,7 @@ static int go(uint32_t id, const char *word)
         ui.go_id = 0;
         return 1;
     }
-    ui.go_id = (uint8_t)id;
+    ui.go_id = (uint16_t)id;
     ui.go_t = now;
     app_say("AGAIN:", word);
     return 0;
@@ -1284,7 +1811,7 @@ static void preview_note(uint32_t ch, int32_t note, uint32_t vel)
 }
 
 /* MIDI: the CCs and program changes the render queued (app.c midi_in), here where the sounds are changed. The map:
- * 1 the LFO's pitch depth, 5 GLIDE, 7 and 11 the level, 10 PAN, 71 RES, 72 REL, 73 ATK, 74 CUT, 75 DEC, 91 REV,
+ * 1 the mod wheel (synth_modwheel), 5 GLIDE, 7 and 11 the level, 10 PAN, 71 RES, 72 REL, 73 ATK, 74 CUT, 75 DEC, 91 REV,
  * 93 CHO, 94 DLY; 121 all back; and the CCs MIDI LEARN gave a knob. A CC sets its parameter across its range. */
 static void cc_param(uint32_t ch, uint32_t sp, uint32_t v)
 {
@@ -1295,7 +1822,7 @@ static void cc_param(uint32_t ch, uint32_t sp, uint32_t v)
 }
 static void cc_poll(void)
 {
-    static const uint8_t MAP[][2] = {{1, SP_LFO_PIT}, {5, SP_GLIDE}, {10, SP_PAN}, {71, SP_RES}, {72, SP_REL},
+    static const uint8_t MAP[][2] = {{5, SP_GLIDE}, {10, SP_PAN}, {71, SP_RES}, {72, SP_REL},
                                      {73, SP_ATK}, {74, SP_CUT}, {75, SP_DEC}, {91, SP_REV}, {93, SP_CHO},
                                      {94, SP_DLY}};
     while (ccq_r != ccq_w) {
@@ -1344,8 +1871,13 @@ static void cc_poll(void)
             synth_set_level(ch, v);
             continue;
         }
-        if (cc == 121u) {                /* all back: the pitch, the LFO's depth */
-            synth_param_set(ch, SP_LFO_PIT, 0);
+        if (cc == 121u) {                /* all back: the wheel */
+            synth_modwheel(ch, 0);
+            continue;
+        }
+        if (cc == 1u) {                  /* the mod wheel: the source MW (a slot's, its VIA), else vibrato (LFO 1), the
+                                          * sound itself not changed */
+            synth_modwheel(ch, v);
             continue;
         }
         for (i = 0; i < sizeof MAP / sizeof MAP[0]; i++)
@@ -1357,18 +1889,86 @@ static void cc_poll(void)
 static void kn_turn(uint32_t id, int32_t e)
 {
     uint32_t ch = set.channel, sp;
-    int32_t d = accel(e), s = e > 0 ? 1 : -1;
+    int32_t d = ui.fine ? e : accel(e), s = e > 0 ? 1 : -1;   /* (fine: no acceleration) */
     if (!e)
         return;
+    if (id >= KN_MOLANE && id <= KN_MOCLEAR) {   /* SEQ > MOTION: the lane, on / off, glide, clear */
+        uint8_t ids[MO_LANES];
+        uint32_t n = seq_motion_lanes(ch, ids), fl;
+        if (!n) {
+            app_say("MOTION", "REC A KNOB");
+            return;
+        }
+        ui.mo_lane = (uint8_t)(ui.mo_lane % n);
+        fl = seq_motion_flags(ch, ids[ui.mo_lane]);
+        if (id == KN_MOLANE)
+            ui.mo_lane = (uint8_t)((ui.mo_lane + n + (uint32_t)s) % n);
+        else if (id == KN_MOON)
+            seq_motion_set_flags(ch, ids[ui.mo_lane], s > 0 ? fl & ~MO_OFF : fl | MO_OFF);
+        else if (id == KN_MOGLIDE)
+            seq_motion_set_flags(ch, ids[ui.mo_lane], s > 0 ? fl & ~MO_STEP : fl | MO_STEP);
+        else if (go(KN_MOCLEAR, "CLEAR")) {
+            seq_motion_clear(ch, ids[ui.mo_lane]);
+            app_say("LANE", "CLEARED");
+        }
+        dirty();
+        return;
+    }
+    if (id >= KN_L1TO && id <= KN_L2SPEED) {   /* the LFO's own page: STYLE, SPEED, AMOUNT, TO */
+        uint32_t two = id == KN_L2TO || id == KN_L2AMT || id == KN_L2STYLE || id == KN_L2SPEED;
+        int32_t tg, am;
+        if (id == KN_L1STYLE || id == KN_L2STYLE) {   /* a recipe: everything under it in one turn */
+            int tw;
+            int32_t r = lfo_from(ch, two, &tw);
+            r = r < 0 ? (s > 0 ? 0 : NSTYLE - 1) : (r + NSTYLE + s) % NSTYLE;
+            lfo_apply(ch, two, (uint32_t)r);
+            app_say(STYLE[r].name, STYLE[r].hint);
+            dirty();
+            return;
+        }
+        if (!lfo_heard(ch, two))         /* (touched with no route: its first recipe, heard at once) */
+            lfo_apply(ch, two, two ? 1u : 0u);
+        tg = lfo_target(ch, two, &am);
+        if (id == KN_L1SPEED || id == KN_L2SPEED)
+            lfo_speed(ch, two, s, d, ui.fine);
+        else if ((id == KN_L1AMT || id == KN_L2AMT) && ui.fine && tg >= 0 && lfo_depth_id(ch, two) < SP_N) {
+            uint32_t di = lfo_depth_id(ch, two);   /* (fine: the depth's own value a tenth, its sign kept) */
+            synth_param_turn_fine(ch, di, synth_param_hr(ch, di) < 0 ? -d : d);
+            if (!synth_param_hr(ch, di))  /* (a tenth: never down to nothing, which would end the route) */
+                synth_param_set_hr(ch, di, 1);
+        } else if (id == KN_L1AMT || id == KN_L2AMT)
+            lfo_route(ch, two, (uint32_t)(tg < 0 ? 0 : tg), clamp(am + d, 0, 63));
+        else
+            lfo_route(ch, two, (uint32_t)((tg < 0 ? 0 : tg) + NTGT + s) % NTGT, am ? am : 20);
+        dirty();
+        return;
+    }
     if ((id >= KN_SP && id < KN_SP + SP_N) || (id >= KN_EK && id < KN_EK + 4u) || (id >= KN_EP && id < KN_EP + 8u)) {
         sp = id >= KN_EP ? SP_E0 + id - KN_EP : id >= KN_EK ? synth_knob_param(ch, id - KN_EK) : id - KN_SP;
+        if (ui.learn != 1u && ((sp >= SP_LFO_RATE && sp <= SP_LFO_POL) || sp == SP_LFO_PHASE
+                               || (sp >= SP_LFO_VOICE && sp <= SP_LFO_SMOOTH)))
+            lfo_wake(ch, 0);             /* (LFO 1 touched: heard) */
+        else if (ui.learn != 1u && sp >= SP_L2_RATE && sp <= SP_L2_SMOOTH)
+            lfo_wake(ch, 1);
         if (ui.learn == 1u) {            /* MIDI LEARN: this knob, then a CC */
             ui.learn = 2;
             ui.learn_kn = (uint16_t)sp;
             app_say("LEARN:", "SEND A CC");
             return;
         }
-        synth_param_turn(ch, sp, d);
+        if (ui.fine)                     /* (OCT- held: a tenth a detent, or one step) */
+            synth_param_turn_fine(ch, sp, d);
+        else
+            synth_param_turn(ch, sp, d);
+        {                                /* (REC playing the channel: the turn recorded; else the knob takes its
+                                          * motion over a while) */
+            int r = seq_motion_rec(ch, sp, synth_param(ch, sp));
+
+            if (r < 0)
+                app_say("PATTERN", "FULL");
+            else if (r > 0)
+                seq_motion_touch(ch, sp);
+        }
         if (sp == SP_ARP_HOLD)           /* (HOLD off: the latched notes end) */
             seq_hold(ch, synth_sound(ch)->arp_hold);
         dirty();
@@ -1561,6 +2161,91 @@ static void kn_turn(uint32_t id, int32_t e)
     case KN_GRAPHS: prefs.graphs = s > 0; prefs.graph_set = 0; app_mark(); break;   /* (every page to the default) */
     case KN_HOMEVIEW: prefs.home_view = s > 0; ui.loop = prefs.home_view; ui.loop_auto = 0; app_mark(); break;
     case KN_AUTOLOOP: prefs.loop_manual = s < 0; app_mark(); break;
+    case KN_STALL: {                     /* the stalls in detail: how many the flash's, its writes and their longest */
+        static char a[24], b[24];
+        copy_text(a, "FLASH ", 24);
+        int_cat(a, (int32_t)dg.flash_stalls);
+        text_cat(a, " OF ");
+        int_cat(a, (int32_t)dg.stalls);
+        copy_text(b, "WRITES ", 24);
+        int_cat(b, (int32_t)dg.flash_n);
+        text_cat(b, " MAX ");
+        int_cat(b, (int32_t)dg.flash_max_ms);
+        text_cat(b, "MS");
+        app_say(a, b);
+        ui.msg_until = plat_ms() + 4000u;
+        break;
+    }
+    case KN_KEYREAD:
+        prefs.key_read = (uint8_t)(s > 0);
+        touch_key_read(!prefs.key_read);
+        app_mark();
+        app_say("KEY READ", prefs.key_read ? "BLANK: LIGHTS OFF TO READ" : "COMPENSATE: LIGHTS STAY ON");
+        ui.msg_until = plat_ms() + 3000u;
+        break;
+    case KN_KLRAW: case KN_KLLIT: case KN_KLCORR: {   /* said in full */
+        static char a[24], b[24];
+        touch_kl_t kv;
+        touch_kl_view(&kv);
+        copy_text(a, "KEY ", 24);
+        int_cat(a, (int32_t)kv.key + 1);
+        text_cat(a, kv.driven ? " DRIVEN " : " PULLED ");
+        int_cat(a, kv.nlit);
+        text_cat(a, " LIT");
+        copy_text(b, "RAW ", 24);
+        int_cat(b, kv.raw);
+        text_cat(b, " READ ");
+        int_cat(b, kv.corr);
+        app_say(a, b);
+        ui.msg_until = plat_ms() + 4000u;
+        break;
+    }
+    case KN_HPSAFE:
+        prefs.hp_safe = (uint8_t)clamp((int32_t)prefs.hp_safe + s, 0, 2);
+        app_mark();
+        app_say("HEADPHONE SAFE", prefs.hp_safe == 1u ? "ON: OUTPUT KEPT QUIET" : prefs.hp_safe == 2u ? "OFF"
+                                                                                   : "AUTO: WITH HEADPHONES IN");
+        ui.msg_until = plat_ms() + 3000u;
+        break;
+    case KN_UIDRAW: case KN_LFOFPS: {   /* said in full */
+        static char a[24], b[24];
+        copy_text(a, "DRAW ", 24);
+        int_cat(a, (int32_t)(ui.draw_us / 100u));
+        text_cat(a, "/10 MS");
+        copy_text(b, "FRAME ", 24);
+        int_cat(b, (int32_t)(ui.frame_us / 1000u));
+        text_cat(b, "MS LFO ");
+        int_cat(b, ui.lfo_fps);
+        text_cat(b, "/S");
+        app_say(a, b);
+        ui.msg_until = plat_ms() + 4000u;
+        break;
+    }
+    case KN_STKIRQ: case KN_STKMAIN: {   /* the bytes: the deepest use of its size */
+        static char a[24], b[24];
+        int k = id == KN_STKIRQ ? PLAT_STK_IRQ : PLAT_STK_MAIN;
+        int32_t u = nw_stack_used(k);
+        copy_text(a, k == PLAT_STK_IRQ ? "IRQ STACK" : "MAIN STACK", 24);
+        if (u < 0)
+            copy_text(b, "NOT MEASURED", 24);
+        else {
+            int_text(u, b);
+            text_cat(b, " OF ");
+            int_cat(b, nw_stack_size(k));
+        }
+        app_say(a, b);
+        ui.msg_until = plat_ms() + 4000u;
+        break;
+    }
+    case KN_BENCH:                       /* 60 s of every channel busy, silent: the FM-1's own load test */
+        synth_bench_start();
+        app_say("BENCHMARK", "60 S, SILENT");
+        ui.msg_until = plat_ms() + 3000u;
+        break;
+    case KN_PEAK:                        /* all back to 0 */
+        diag_reset();
+        app_say("DIAGNOSTICS", "RESET");
+        break;
     case KN_EDENTER:                     /* SETTINGS > SYSTEM 2 > EDITOR: the page the editor fills, the editor told */
         editor_open(1);
         break;
@@ -2191,15 +2876,16 @@ static void keys_input(uint32_t keys, int pass)
 /* SHIFT + a page's own button: a picture of what its knobs do, above the footer (y 26..193, three bands of 56 px),
  * redrawn as a knob turns and, where it moves, as it plays. Remembered per kind of page (GRAPHS: the default). */
 enum { GR_NONE, GR_ENV, GR_EDEST, GR_LFO, GR_FILTER, GR_AFILTER, GR_SCOPE, GR_DLY, GR_SLICER, GR_ARP, GR_SEL,
-       GR_INSERT, GR_N };
+       GR_INSERT, GR_MOTION, GR_N };
 static const char *const GR_NAME[GR_N] = {"", "ENV", "ENV DEST", "LFO", "FILTER", "FILTER", "SCOPE", "DELAY",
-                                          "SLICER", "ARP", "SCALE", "INSERT"};
+                                          "SLICER", "ARP", "SCALE", "INSERT", "MOTION"};
 static uint32_t graph_kind_of(uint32_t pg)
 {
     switch (pg) {
     case PG_ENV: return GR_ENV;
     case PG_ENVDEST: return GR_EDEST;
-    case PG_LFO: case PG_LFO2: case PG_LFODEST: return GR_LFO;
+    case PG_LFO: case PG_LFO2: case PG_LFOX: case PG_LFODEST: case PG_LFOB: case PG_LFOB2: case PG_LFOB3:
+    case PG_LFOP: case PG_LFOBP: return GR_LFO;
     case PG_FILTER: return GR_FILTER;
     case PG_AFILTER: return GR_AFILTER;
     case PG_EDIT1: case PG_EDIT2: return GR_SCOPE;
@@ -2208,17 +2894,20 @@ static uint32_t graph_kind_of(uint32_t pg)
     case PG_ARP: case PG_ARP2: return GR_ARP;
     case PG_KEY: case PG_KEY2: return GR_SEL;
     case PG_INSERT: case PG_INSERT2: return GR_INSERT;
+    case PG_MOTION: return GR_MOTION;
     default: return GR_NONE;
     }
 }
 static int graph_wanted(uint32_t kind)
 {
-    return prefs.graph_set >> kind & 1u ? (int)(prefs.graph_on >> kind & 1u) : prefs.graphs;
+    return prefs.graph_set >> kind & 1u ? (int)(prefs.graph_on >> kind & 1u) : prefs.graphs || kind == GR_LFO;   /* (the LFO's
+                                          * picture on by default: what each value does, seen as it turns) */
 }
 static uint32_t graph_now(void)          /* the graph shown, GR_NONE none */
 {
     uint32_t kind = graph_kind_of(ui.page);
-    if (layer_shown() || ui.group_btn >= NB || kind == GR_NONE || !graph_wanted(kind))
+    if (layer_shown() || (ui.group_btn >= NB && ui.group_btn != G_LFOADV) || kind == GR_NONE
+        || (kind != GR_MOTION && !graph_wanted(kind)))
         return GR_NONE;
     return kind;
 }
@@ -2416,76 +3105,252 @@ static void graph_edest(uint32_t ch)
     }
 }
 
-static float lfo_wave(uint32_t w, float ph)
+static float lfo_wave(uint32_t w, float ph, uint32_t cyc)   /* the graph's: a wave at ph; cyc the cycle (the randoms) */
 {
+    float r0, r1, e;
     ph -= (float)(int32_t)ph;
+    r0 = (float)(int32_t)(((cyc * 2654435761u + 77u) >> 16 & 0xFFFu) - 2048) / 2048.0f;
+    r1 = (float)(int32_t)((((cyc + 1u) * 2654435761u + 77u) >> 16 & 0xFFFu) - 2048) / 2048.0f;
     switch (w) {
     case 1: return ph < 0.5f ? ph * 4.0f - 1.0f : 3.0f - ph * 4.0f;
     case 2: return ph * 2.0f - 1.0f;
     case 3: return ph < 0.5f ? 1.0f : -1.0f;
-    case 4: return 0.0f;
+    case 4: return r1;                   /* S&H: a level a cycle */
+    case 5: e = ph * ph * (3.0f - 2.0f * ph); return r0 + (r1 - r0) * e;   /* RND: one to the next, eased */
+    case 6: return 1.0f - ph * 2.0f;     /* SAW- */
+    case 7: return (r0 + (r1 - r0) * ph) * 0.6f + fm_sin_turns(ph * 0.5f + (float)(cyc % 3u) * 0.3f) * 0.3f;   /* DRIFT */
     default: return fm_sin_turns(ph);
     }
 }
+/* LFO 1 or 2 (the LFO 2 pages): its shape over two cycles, from its start (DELAY flat, then FADE), its SMOOTH, and the
+ * live point: where it is now and what it gives now (the real output, a POLY one's newest note) */
+/* which LFO the LFO button's graph shows: LFO 2 on its pages and on a slot that takes it, else LFO 1 */
+static int mod_slot_of_page(uint32_t pg)
+{
+    static const uint8_t P[SYN_SLOTS] = {PG_MOD1, PG_MOD2, PG_MOD3, PG_MOD4, PG_MOD5, PG_MOD6, PG_MOD7, PG_MOD8};
+    int j;
+    for (j = 0; j < SYN_SLOTS; j++)
+        if (P[j] == pg)
+            return j;
+    return -1;
+}
+static uint32_t graph_two(uint32_t ch)
+{
+    int j = mod_slot_of_page(ui.page);
+    if (ui.page == PG_LFOB || ui.page == PG_LFOB2 || ui.page == PG_LFOB3 || ui.page == PG_LFOBP)
+        return 1;
+    return j >= 0 && synth_param(ch, slot_id((uint32_t)j, 0)) == MS_LFO2;
+}
+/* the LFO, as it will move: two cycles of its wave (its phase, its smoothing), as tall as its amount reaches; the dot
+ * on its real output now; LFO 1 drawn in the foreground's tone, LFO 2 in the softer one, the dot red. Above: which LFO,
+ * its wave, its rate (Hz, or the note length when synced); below: where it goes and how far, or NO ROUTE */
+static int16_t lfo_gy[GX1 - GX0 + 1];   /* the curve as drawn, a y a pixel (the dot sits on it) */
+static int16_t lfo_g_dest;               /* and the target drawn under it (its kind x 64 + its depth; -1 none) */
+static float lfo_shown_ph;               /* the phase the dot shows (the tests) */
+static float lfo_g_span, lfo_g_fend, lfo_g_cyc, lfo_g_ph0;   /* (the picture's time scale as last drawn: the tests) */
+/* a frame's way to the screen, from when its LFO phase is taken: its drawing, the band's DMA to the dot's rows (half of
+ * a 240 x 84 band at ~44 MHz, 3.7 ms), the panel's own refresh (60 Hz, no TE: half of 16.7 ms on average); and half the
+ * time the frame stays up, so the dot is right on average over it. The host: that half only (no LCD) */
+static int32_t lfo_ahead_us(void)
+{
+#ifdef PLAT_HOST
+    return (int32_t)(ui.frame_us / 2u);
+#else
+    return (int32_t)(ui.draw_us + 3700u + 8350u + ui.frame_us / 2u);
+#endif
+}
+static float lfo_hz_ui(uint32_t wide, float v) { return wide ? 0.01f * fm_exp2f(v / 8.92f) : 0.05f * fm_exp2f(v / 14.0f); }
+static float fm_fmodf_ui(float x, float y) { return y > 0.0f ? x - y * (float)(int32_t)(x / y) : 0.0f; }
+static float lfo_sync_q(uint32_t sy)      /* SYNC's cycle in quarter notes (synth fx.c SYNC_Q) */
+{
+    static const float Q[28] = {0, 16, 8, 4, 2, 1, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f, 3.0f, 1.5f, 0.75f, 0.375f,
+                                4.0f / 3.0f, 2.0f / 3.0f, 1.0f / 12.0f, 24.0f, 32.0f / 3.0f, 12.0f, 16.0f / 3.0f, 6.0f,
+                                8.0f / 3.0f, 0.1875f, 0.0625f, 0.09375f, 1.0f / 24.0f};
+    return sy < 28u ? Q[sy] : 1.0f;
+}
+static int16_t lfo_dot_x = -1, lfo_dot_y = -1;   /* and the dot, as drawn (the host's tests) */
+static float lfo_g_mid, lfo_g_scale;
+static int16_t lfo_dot_lo = 32767, lfo_dot_hi = -1;   /* (the dot's way since the tests last asked: left, right) */    /* (and the curve's scale: the tests set the LFO's real output against it) */
 static void graph_lfo(uint32_t ch)
 {
-    static const float SYNC_Q[11] = {0, 16, 8, 4, 2, 1, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f};
-    const sound_t *s = synth_sound(ch);
-    float hz, fade_s, ph0 = (float)s->lfo_phase / 128.0f, depth, now, w = (float)(GX1 - GX0);
-    int32_t x, py = 0, mid = (GY0 + GY1) / 2, half = (GY1 - GY0) / 2;
-    uint32_t wave = s->lfo_wave;
-    char t[16];
-    if (s->lfo_sync && s->lfo_sync <= 10u)
-        hz = (float)seq_bpm10() / 600.0f / SYNC_Q[s->lfo_sync];
-    else
-        hz = 0.05f * fm_exp2f((float)s->lfo_rate / 14.0f);
-    fade_s = (1.0f + 4000.0f * fm_powf((float)s->lfo_fade / 127.0f, 3.0f)) / 1000.0f;
+    static float pv[GX1 - GX0 + 1];      /* the LFO's picture, a value a pixel */
+    uint32_t two = graph_two(ch);
+    uint32_t sync = (uint32_t)synth_param(ch, two ? SP_L2_SYNC : SP_LFO_SYNC);
+    uint32_t pol = (uint32_t)synth_param(ch, two ? SP_L2_POL : SP_LFO_POL);
+    float ph0 = (float)synth_param(ch, two ? SP_L2_PHASE : SP_LFO_PHASE) / 128.0f, w = (float)(GX1 - GX0), now;
+    float amp, span = 1.0f, d_end = 0.0f, f_end = 0.0f, cyc, tn;
+    int32_t x, top = GY0 + 4, bot = GY0 + 78, mid = (top + bot) / 2, half = (bot - top) / 2, amt = 0, tg, n;
+    uint16_t c = two ? TC(SUB) : TC(FG);
+    char t[24], u[12];
+    tg = lfo_target(ch, two, &amt);      /* where it goes and how far (0: nowhere) */
+    if (tg < 0)
+        amt = 0;
+    amp = amt ? fm_minf(1.0f, 0.25f + 0.75f * (float)(amt < 0 ? -amt : amt) / 63.0f) : 1.0f;
     g_frame();
-    cv_rect(GX0, s->lfo_pol ? GY1 : mid, GX1 - GX0, 1, TC(LINE));
-    for (x = 0; x <= GX1 - GX0; x++) {
-        float u = (float)x / w, d = s->lfo_fade ? fm_minf(1.0f, u / hz / fade_s) : 1.0f, v;
-        int32_t y;
-        if (wave == 4u) {                /* S&H: a level a cycle (eight shown, as it might fall) */
-            uint32_t q = (uint32_t)(u * 8.0f) * 2654435761u + 77u;
-            v = (float)(int32_t)((q >> 16 & 0xFFFu) - 2048) / 2048.0f;
-        } else
-            v = lfo_wave(wave, ph0 + u);
-        if (s->lfo_pol)
-            v = (v + 1.0f) * 0.5f;
-        v *= d;
-        y = s->lfo_pol ? GY1 - (int32_t)(v * (float)(GY1 - GY0)) : mid - (int32_t)(v * (float)half);
-        if (s->lfo_fade && d < 1.0f) {   /* the fade's ramp */
-            cv_pset(GX0 + x, s->lfo_pol ? GY1 - (int32_t)(d * (float)(GY1 - GY0)) : mid - (int32_t)(d * (float)half),
-                    TC(DIM));
-            if (!s->lfo_pol)
-                cv_pset(GX0 + x, mid + (int32_t)(d * (float)half), TC(DIM));
-        }
-        if (x)
-            g_line(GX0 + x - 1, py, GX0 + x, y, g_col);
-        py = y;
+    if (pol)                             /* (UNI: from the bottom line up, one way only) */
+        mid = bot;
+    cv_rect(GX0, mid, GX1 - GX0, 1, TC(LINE));
+    if (amt) {                           /* the depth: its reach, faint */
+        cv_rect(GX0, mid - (int32_t)(amp * (float)(pol ? 2 * half : half)), GX1 - GX0, 1, TC(LINE));
+        if (!pol)
+            cv_rect(GX0, mid + (int32_t)(amp * (float)half), GX1 - GX0, 1, TC(LINE));
     }
-    now = synth_lfo_now(ch, &depth) - ph0;
-    now -= (float)(int32_t)now;
-    if (now < 0.0f)
-        now += 1.0f;
-    if (s->lfo_pit || s->lfo_flt || s->lfo_shp || s->lfo_amp) {
-        float v = wave == 4u ? 0.0f : lfo_wave(wave, ph0 + now);
-        if (s->lfo_pol)
-            v = (v + 1.0f) * 0.5f;
-        v *= depth;
-        g_dot(GX0 + (int32_t)(now * w), s->lfo_pol ? GY1 - (int32_t)(v * (float)(GY1 - GY0)) : mid - (int32_t)(v * (float)half),
-              TC(FG));
-    } else
-        g_text(GX0, GY1 + 14, "NO DESTINATION", TC(DIM));
-    if (s->lfo_sync && s->lfo_sync <= 10u) {
-        copy_text(t, "SYNC ", 16);
-        synth_param_text(ch, SP_LFO_SYNC, s->lfo_sync, t + 5);
-    } else {
-        int32_t c = (int32_t)(hz * 100.0f + 0.5f);
-        char d[4] = {'.', (char)('0' + c / 10 % 10), (char)('0' + c % 10), 0};
-        int_text(c / 100, t);
-        text_cat(t, d);
-        text_cat(t, " HZ");
+    /* what the LFO gives from a note's start, as the render has it (synth_lfo_preview): its DELAY (still), its FADE (in),
+     * then two cycles, with its wave, PHASE, SLEW and POL; the delay's and the fade's ends marked */
+    {                                    /* (worked out again only when what it shows changes: the sound, its
+                                          * modulation, the tempo, which LFO; FREE, as it runs on) */
+        static uint32_t pkey;
+        static int32_t pn;
+        static float pspan, pd, pf;
+        uint32_t key = sig_add(2166136261u, ch << 1 | two), i;
+        for (i = 0; i < sizeof(sound_t); i++)
+            key = sig_add(key, ((const uint8_t *)synth_sound(ch))[i]);
+        for (i = 0; i < sizeof(synth_mod_t); i++)
+            key = sig_add(key, ((const uint8_t *)synth_mod(ch))[i]);
+        for (i = 0; i < sizeof(synth_mod2_t); i++)
+            key = sig_add(key, ((const uint8_t *)synth_mod2(ch))[i]);
+        key = sig_add(key, seq_bpm10());
+        if (synth_param(ch, two ? SP_L2_TRIG : SP_LFO_TRIG) == 1)
+            key = sig_add(key, (uint32_t)(synth_lfo_phase(ch, two) * 1000.0f) ^ (uint32_t)(synth_lfo_since(ch, two) * 10.0f));
+        if (key != pkey || !pn) {
+            pkey = key;
+            pn = (int32_t)synth_lfo_preview(ch, two, pv, (uint32_t)w + 1u, &pspan, &pd, &pf);
+        }
+        n = pn, span = pspan, d_end = pd, f_end = pf;
+    }
+    for (x = 0; x <= (int32_t)w; x++)
+        lfo_gy[x] = (int16_t)(mid - (int32_t)((x < n ? pv[x] : 0.0f) * amp * (float)(pol ? 2 * half : half)));
+    if (d_end > 0.0f || f_end > d_end) {
+        int32_t xd = (int32_t)(d_end / span * w), xf = (int32_t)(f_end / span * w);
+        if (d_end > 0.0f) {
+            cv_rect(GX0 + xd, top, 1, bot - top, TC(LINE));
+            g_text(GX0 + 2, top + 8, "DELAY", TC(DIM));
+        }
+        if (f_end > d_end) {
+            cv_rect(GX0 + xf, top, 1, bot - top, TC(LINE));
+            g_text(GX0 + xd + 2, bot - 2, "FADE", TC(DIM));
+        }
+    }
+    for (x = 1; x <= (int32_t)w; x++)
+        g_line(GX0 + x - 1, lfo_gy[x - 1], GX0 + x, lfo_gy[x], amt ? c : TC(DIM));
+    /* the dot: where the LFO is now, its time since its start over the delay and the fade, then its phase in the two
+     * cycles drawn */
+    {                                    /* (a cycle's time: the picture's cycles, counted where its value turns) */
+        float rate = 0.0f;
+        int32_t sy = synth_param(ch, two ? SP_L2_SYNC : SP_LFO_SYNC);
+        if (sy)
+            rate = (float)seq_bpm10() / 600.0f / lfo_sync_q((uint32_t)sy);
+        else
+            rate = lfo_hz_ui(two || synth_param(ch, SP_LFO_RANGE), (float)synth_param_hr(ch, two ? SP_L2_RATE : SP_LFO_RATE) * 0.1f);
+        cyc = rate > 0.0f ? 1.0f / rate : 0.0f;
+    }
+    /* the phase as it will be heard when this frame is seen: the render's last value moved on by the time since, less
+     * the sound's way out (synth_lfo_phase_at), plus the frame's way to the screen (lfo_ahead_us) */
+    lfo_shown_ph = synth_lfo_phase_at(ch, two, lfo_ahead_us(), &tn);
+    if (tn < f_end || cyc <= 0.0f || synth_param(ch, two ? SP_L2_TRIG : SP_LFO_TRIG) == 1)
+        now = tn < span ? tn / span : (f_end + fm_fmodf_ui(tn - f_end, span - f_end)) / span;   /* (FREE: its time) */
+    else {
+        float fr = lfo_shown_ph - ph0;
+        int32_t nc = (int32_t)((span - f_end) / cyc + 0.5f), k;
+        nc = nc < 1 ? 1 : nc;
+        k = (int32_t)((tn - f_end) / cyc) % nc;
+        fr -= (float)(int32_t)fr;
+        if (fr < 0.0f)
+            fr += 1.0f;
+        now = (f_end + ((float)k + fr) * cyc) / span;
+    }
+    lfo_g_span = span, lfo_g_fend = f_end, lfo_g_cyc = cyc, lfo_g_ph0 = ph0;
+    x = (int32_t)(fm_clampf(now, 0.0f, 1.0f) * w + 0.5f);
+    x = x > (int32_t)w ? (int32_t)w : x;
+    lfo_dot_x = (int16_t)x;
+    lfo_dot_y = lfo_gy[x];
+    lfo_dot_lo = (int16_t)(x < lfo_dot_lo ? x : lfo_dot_lo);
+    lfo_dot_hi = (int16_t)(x > lfo_dot_hi ? x : lfo_dot_hi);
+    lfo_g_mid = (float)mid;
+    lfo_g_scale = amp * (float)(pol ? 2 * half : half);
+    lfo_g_dest = (int16_t)(amt ? tg * 64 + amt : -1);   /* (what the picture below shows: its target, its depth) */
+    if (amt)                             /* the dot: on the curve, where the LFO is in its cycle */
+        g_dot(GX0 + x, lfo_gy[x], TC(REC));
+    if (amt) {                           /* below the wave: what it moves, moving (the LFO's output now, its reach) */
+        float o = lfo_g_scale > 0.0f ? (lfo_g_mid - (float)lfo_dot_y) / lfo_g_scale * amp : 0.0f;   /* (the value at
+                                          * the dot, as heard when the frame is seen: the target moves with the dot) */
+        int32_t y0 = GY0 + 88, y1 = GY1 - 4, cy = (y0 + y1) / 2, xc;
+        cv_rect(GX0, y0 - 5, GX1 - GX0, 1, TC(LINE));
+        switch (tg) {
+        case TG_FILTER: {                /* a low-pass: its corner slides with the LFO */
+            int32_t knee = GX0 + 108 + (int32_t)(o * 80.0f), px = GX0, py = y0 + 4;
+            for (x = GX0; x <= GX1; x += 2) {
+                int32_t y = x < knee ? y0 + 4 : y0 + 4 + (x - knee) * (x - knee) / 60;
+                y = y > y1 ? y1 : y;
+                g_line(px, py, x, y, c);
+                px = x, py = y;
+            }
+            break;
+        }
+        case TG_VOLUME: {                /* a level bar */
+            int32_t w = (int32_t)((0.55f + 0.45f * o) * (float)(GX1 - GX0));
+            cv_rect(GX0, cy - 5, w < 2 ? 2 : w, 10, c);
+            break;
+        }
+        case TG_PAN:                     /* left .. right, the sound a dot between */
+            g_text(GX0, cy + 4, "L", TC(SUB));
+            g_text(GX1 - 6, cy + 4, "R", TC(SUB));
+            cv_rect(GX0 + 12, cy, GX1 - GX0 - 24, 1, TC(LINE));
+            g_dot(GX0 + (GX1 - GX0) / 2 + (int32_t)(o * (float)(GX1 - GX0 - 30) / 2.0f), cy, c);
+            break;
+        case TG_SHAPE: {                 /* a pulse: its width moves */
+            int32_t pw = 24 + (int32_t)((0.5f + 0.4f * o) * 48.0f), xo;
+            for (xo = GX0; xo + 72 <= GX1 + 1; xo += 72) {
+                cv_rect(xo, y0 + 4, pw, 1, c);
+                cv_rect(xo + pw, y0 + 4, 1, y1 - y0 - 4, c);
+                cv_rect(xo + pw, y1, 72 - pw, 1, c);
+                cv_rect(xo + 71, y0 + 4, 1, y1 - y0 - 4, c);
+            }
+            break;
+        }
+        default:                         /* PITCH: a note on a staff, up and down */
+            for (xc = 0; xc < 5; xc++)
+                cv_rect(GX0, y0 + 2 + xc * 8, GX1 - GX0, 1, TC(LINE));
+            g_dot(GX0 + (GX1 - GX0) / 2, cy - (int32_t)(o * 16.0f), c);
+            break;
+        }
+    }
+    {                                    /* above: which LFO, the PRESET it came from (* tweaked since) or its wave,
+                                          * its rate or note length */
+        int tw;
+        int32_t st = lfo_from(ch, two, &tw);
+        copy_text(t, two ? "LFO 2  " : "LFO 1  ", 24);
+        if (st >= 0) {
+            text_cat(t, STYLE[st].name);
+            if (tw)
+                text_cat(t, "*");
+        } else {
+            synth_param_text(ch, two ? SP_L2_WAVE : SP_LFO_WAVE, synth_param(ch, two ? SP_L2_WAVE : SP_LFO_WAVE), u);
+            text_cat(t, u);
+        }
+        g_text(GX0, GY0 - 6, t, c);
+    }
+    if (sync)
+        synth_param_text(ch, two ? SP_L2_SYNC : SP_LFO_SYNC, (int32_t)sync, t);
+    else
+        synth_param_text_hr(ch, two ? SP_L2_RATE : SP_LFO_RATE, synth_param_hr(ch, two ? SP_L2_RATE : SP_LFO_RATE), t);
+    g_text(GX1 - text_w(&FONT_T, t), GY0 - 6, t, TC(SUB));
+    if (!amt) {                          /* below: where it goes and how far */
+        g_text(GX0 + ((int32_t)w - text_w(&FONT_T, "DEPTH 0: TURN PRESET")) / 2, GY1 + 14, "DEPTH 0: TURN PRESET", TC(REC));
+        return;
+    }
+    copy_text(t, "DEST ", 24);
+    text_cat(t, TGT_NAME[tg]);
+    g_text(GX0, GY1 + 14, t, TC(SUB));
+    copy_text(t, "DEPTH ", 24);
+    {
+        uint32_t di = lfo_depth_id(ch, two);
+        if (di < SP_N && synth_param_fine(ch, di) && synth_param_hr(ch, di) % 10) {
+            int32_t h = synth_param_hr(ch, di);
+            synth_param_text_hr(ch, di, h < 0 ? -h : h, u);
+            text_cat(t, u);
+        } else
+            int_cat(t, amt);
     }
     g_text(GX1 - text_w(&FONT_T, t), GY1 + 14, t, TC(SUB));
 }
@@ -2729,6 +3594,54 @@ static void graph_insert(uint32_t ch)
         g_text(GX1 - text_w(&FONT_T, "MOVES IN TIME"), GY1 + 14, "MOVES IN TIME", TC(DIM));
 }
 
+/* SEQ > MOTION: the lane picked over the pattern's length (the others faint), its points, the playhead; bars marked */
+static void graph_motion(uint32_t ch)
+{
+    uint8_t ids[MO_LANES];
+    uint32_t n = seq_motion_lanes(ch, ids), k, bars = seq_pat(ch)->bars ? seq_pat(ch)->bars : 1u, len = bars * 384u;
+    int32_t x, w = GX1 - GX0, pos = seq_pos(ch);
+    char t[24];
+    g_frame();
+    for (k = 1; k < bars; k++)
+        cv_rect(GX0 + (int32_t)(k * (uint32_t)w / bars), GY0, 1, GY1 - GY0, TC(LINE));
+    if (!n) {
+        g_text(GX0, GY0 - 6, "MOTION", TC(SUB));
+        g_text(GX0, GY1 + 14, "REC + PLAY, TURN A KNOB", TC(DIM));
+        return;
+    }
+    ui.mo_lane = (uint8_t)(ui.mo_lane % n);
+    for (k = 0; k <= n; k++) {           /* the others first, faint; the one picked last, on top */
+        uint32_t j = k < n ? k : ui.mo_lane, fl = seq_motion_flags(ch, ids[j]);
+        int32_t lo, hi, py = 0, v;
+        if (k < n && j == ui.mo_lane)
+            continue;
+        synth_param_range(ch, ids[j], &lo, &hi);
+        for (x = 0; x <= w; x++) {
+            int32_t y;
+            if (!seq_motion_at(ch, ids[j], (uint32_t)x * len / (uint32_t)w, &v))
+                break;
+            y = GY1 - (hi > lo ? (v - lo) * (GY1 - GY0) / (hi - lo) : 0);
+            if (x)
+                g_line(GX0 + x - 1, py, GX0 + x, y, k < n ? TC(LINE) : (fl & MO_OFF) ? TC(DIM) : TC(FG));
+            py = y;
+        }
+    }
+    if (pos >= 0)                        /* the playhead */
+        cv_rect(GX0 + (int32_t)((uint32_t)pos * (uint32_t)w / len), GY0, 1, GY1 - GY0, TC(REC));
+    copy_text(t, "MOTION  ", 24);
+    text_cat(t, synth_param_label(ch, ids[ui.mo_lane]));
+    g_text(GX0, GY0 - 6, t, TC(FG));
+    copy_text(t, "", 24);
+    int_cat(t, (int32_t)seq_motion_points(ch, ids[ui.mo_lane]));
+    text_cat(t, " POINTS");
+    g_text(GX1 - text_w(&FONT_T, t), GY0 - 6, t, TC(SUB));
+    copy_text(t, "LANE ", 24);
+    int_cat(t, (int32_t)ui.mo_lane + 1);
+    text_cat(t, " OF ");
+    int_cat(t, (int32_t)n);
+    g_text(GX0, GY1 + 14, t, TC(SUB));
+}
+
 static void draw_graph(uint32_t band, uint32_t kind)   /* band 0..1: 84 rows each */
 {
     uint32_t ch = set.channel;
@@ -2737,11 +3650,12 @@ static void draw_graph(uint32_t band, uint32_t kind)   /* band 0..1: 84 rows eac
     cv_oy = -84 * (int32_t)band;         /* (draw over the three bands' 168 rows, keep this band's) */
     cv_y0 = 0;
     cv_y1 = 84;
-    g_text(GX0, GY0 - 6, GR_NAME[kind], TC(SUB));
+    if (kind != GR_LFO && kind != GR_MOTION)   /* (the LFO's and the motion's name their own, with more) */
+        g_text(GX0, GY0 - 6, GR_NAME[kind], TC(SUB));
     switch (kind) {
     case GR_ENV: graph_env(ch); break;
     case GR_EDEST: graph_edest(ch); break;
-    case GR_LFO: graph_lfo(ch); break;
+    case GR_LFO: graph_lfo(ch); ui.lfo_rows += band == 0u; break;
     case GR_FILTER: graph_filter(ch); break;
     case GR_AFILTER: graph_afilter(ch); break;
     case GR_SCOPE: graph_scope(); break;
@@ -2750,6 +3664,7 @@ static void draw_graph(uint32_t band, uint32_t kind)   /* band 0..1: 84 rows eac
     case GR_ARP: graph_arp(ch); break;
     case GR_SEL: graph_scale(ch); break;
     case GR_INSERT: graph_insert(ch); break;
+    case GR_MOTION: graph_motion(ch); break;
     default: break;
     }
     cv_oy = 0;
@@ -2767,8 +3682,35 @@ static uint32_t graph_sig(uint32_t kind, uint32_t now)   /* what the graph shows
     h = sig_add(h, seq_bpm10() << 4 | prefs.reso);
     switch (kind) {
     case GR_ENV: h = sig_add(h, (uint32_t)(synth_env_now(set.channel, &stage) >> 9) << 2 | stage); break;
-    case GR_LFO: { float d; h = sig_add(h, (uint32_t)(synth_lfo_now(set.channel, &d) * 108.0f) << 4 | (uint32_t)(d * 15.0f)); break; }
+    case GR_LFO: {                       /* (LFO 1's or 2's phase, its depth, its value now: the point moves) */
+        float two = (float)graph_two(set.channel);
+        float ph = synth_lfo_phase_at(set.channel, two ? 1u : 0u, lfo_ahead_us(), 0);
+        h = sig_add(h, (uint32_t)(ph * 216.0f));   /* (a pixel of the dot's way: it moves, as it will be heard) */
+        h = sig_add(h, (uint32_t)((synth_lfo_out(set.channel, two ? 1u : 0u) + 2.0f) * 200.0f));
+        h = sig_add(h, two ? 1u : 0u);
+        h = sig_add(h, (uint32_t)(synth_lfo_since(set.channel, two ? 1u : 0u) * 30.0f) << 1 | (uint32_t)shift_held());
+        for (i = 0; i < sizeof(synth_mod_t); i++)   /* (the routes: the slots' and LFO 2's) */
+            h = sig_add(h, ((const uint8_t *)synth_mod(set.channel))[i]);
+        for (i = 0; i < sizeof(synth_mod2_t); i++)
+            h = sig_add(h, ((const uint8_t *)synth_mod2(set.channel))[i]);
+        h = sig_add(h, (uint32_t)(synth_lfo_out(set.channel, two ? 1u : 0u) * 64.0f + 64.0f));   /* (the target's picture) */
+        break;
+    }
     case GR_SCOPE: h = sig_add(h, now / 40u); break;   /* (25 a second) */
+    case GR_MOTION: {                    /* (its points, its playhead) */
+        uint8_t ids[MO_LANES];
+        uint32_t n = seq_motion_lanes(set.channel, ids), k;
+        h = sig_add(h, n << 8 | ui.mo_lane);
+        for (k = 0; k < n; k++)
+            h = sig_add(h, seq_motion_points(set.channel, ids[k]) << 8 | seq_motion_flags(set.channel, ids[k]));
+        h = sig_add(h, (uint32_t)(seq_pos(set.channel) + 1) / 24u);
+        {
+            int32_t v;
+            if (n && seq_motion_at(set.channel, ids[ui.mo_lane % n], 0, &v))
+                h = sig_add(h, (uint32_t)v);
+        }
+        break;
+    }
     case GR_AFILTER: h = sig_add(h, (uint32_t)(synth_voices(set.channel) ? synth_cut_mod(set.channel) >> 8 : 0)); break;
     case GR_SLICER: { int32_t st; synth_slicer(set.channel, &st); h = sig_add(h, (uint32_t)(st + 1)); break; }
     case GR_ARP: { uint8_t n[16]; seq_arp_preview(set.channel, n, 16); for (i = 0; i < 16u; i++) h = sig_add(h, n[i]); break; }
@@ -2814,6 +3756,15 @@ static void button_down(uint32_t k, uint32_t now)
             app_say("REC", seq_cfg.rec_replace ? "REPLACE" : "OVERDUB");
             ui.oct_used = 1;
             ui.used[k] = 1;
+            return;
+        }
+        if (ui.layer == B_SEQ) {             /* SEQ + REC: MOTION RECORD on / off (the loop plays, only the knobs are
+                                          * recorded; the notes stay as they are) */
+            int on = !seq_motion_mode_on();
+            seq_motion_mode(on, set.channel);
+            ui.used[k] = 1;
+            ui.layer_used = 1;
+            app_say("REC MOTION", on ? "TURN A KNOB" : "OFF");
             return;
         }
         if (ui.layer == B_EDIT) {            /* EDIT + REC: the channel's pattern cleared at once (EDIT + OCT-: back) */
@@ -2951,6 +3902,12 @@ static void button_up(uint32_t k, uint32_t now)
     ui.down_t[k] = 0;
     switch (k) {
     case B_REC:
+        if (held < REC_HOLD_MS && !ui.used[k] && (seq_motion_mode_on() || ui.page == PG_MOTION)) {
+            int on = !seq_motion_mode_on();   /* (REC in MOTION RECORD: out; on SEQ > MOTION: in) */
+            seq_motion_mode(on, set.channel);
+            app_say("REC MOTION", on ? "TURN A KNOB" : "OFF");
+            return;
+        }
         if (held < REC_HOLD_MS && !ui.used[k]) {
             seq_rec_button(set.channel);
             if (seq_rec() == REC_ARMED)
@@ -3144,7 +4101,19 @@ static void encoders_input(void)
             }
             continue;
         }
-        if (k == EN_SELECT) {
+        if (k == EN_SELECT && (ui.btn >> B_LFO & 1u)) {   /* LFO held + SELECT: its ADVANCED pages (the details,
+                                          * LFO DEST, MOD 1..8) */
+            ui.used[B_LFO] = 1;
+            if (ui.group_btn != G_LFOADV) {
+                int8_t l[GMAX];
+                group_list(G_LFOADV, l);
+                ui.group_btn = G_LFOADV;
+                ui.page = (uint8_t)l[0];
+                ui.layer = -1;
+                app_say("LFO", "ADVANCED");
+            } else
+                page_turn(e);
+        } else if (k == EN_SELECT) {
             if (ui.page != PG_HOME && group_pages() > 1)
                 page_turn(e);
             else
@@ -3166,12 +4135,41 @@ static void encoders_input(void)
         } else if (kn) {
             char t[12];
             uint32_t id = kn[k - EN_K1];
+            ui.fine = (uint8_t)shift_held();   /* FINE: OCT- (or OCT+) held, a tenth a detent (the octave stays) */
+            if (ui.fine)
+                ui.oct_used = 1;
             kn_turn(id, e);
-            if (id != KN_LOAD && id != KN_SAVE && id != KN_NEW && id != KN_NONE && id != KN_BTGO && id != KN_BT && id != KN_ULOAD
+            if (id == KN_L1TO || id == KN_L2TO || id == KN_L1AMT || id == KN_L2AMT) {   /* (the LFO's TO, AMOUNT) */
+                static const char *const TH[NTGT] = {"THE PITCH MOVES", "THE FILTER MOVES", "THE SHAPE MOVES",
+                                                     "THE VOLUME MOVES", "LEFT AND RIGHT"};
+                int32_t am, tg = lfo_target(ch, id == KN_L2TO || id == KN_L2AMT, &am);
+                static char lv[24];
+                copy_text(lv, kn_label(id), 24);
+                text_cat(lv, " ");
+                kn_value(id, t);
+                text_cat(lv, t);
+                app_say(lv, tg < 0 ? "OFF: IT MOVES NOTHING" : id == KN_L1AMT || id == KN_L2AMT ? "HOW FAR IT MOVES"
+                                                                                                : TH[tg]);
+            } else if (id >= KN_L1STYLE && id <= KN_L2SPEED) {
+                /* (STYLE, SPEED: said as they turned) */
+            } else if (id != KN_LOAD && id != KN_SAVE && id != KN_NEW && id != KN_NONE && id != KN_BTGO && id != KN_BT && id != KN_ULOAD
                 && id != KN_UERASE && id != KN_USAVE && id != KN_CLRSQ && id != KN_INIT) {
                 kn_value(id, t);
-                app_say(kn_label(id), t);
+                if (id >= KN_SP && id < KN_SP + SP_N && lfo_hint(id - KN_SP, synth_param(ch, id - KN_SP))) {
+                    static char lv[24];          /* (an LFO's knob: its name and value, then what it does now) */
+                    copy_text(lv, kn_label(id), 24);
+                    text_cat(lv, " ");
+                    text_cat(lv, t);
+                    app_say(lv, lfo_hint(id - KN_SP, synth_param(ch, id - KN_SP)));
+                } else if (ui.fine) {
+                    static char fl[24];  /* (FINE: said with the value's name) */
+                    copy_text(fl, kn_label(id), 24);
+                    text_cat(fl, " FINE");
+                    app_say(fl, t);
+                } else
+                    app_say(kn_label(id), t);
             }
+            ui.fine = 0;
         }
     }
 }
@@ -3205,7 +4203,7 @@ static void lights(uint32_t now)
     if (layer_shown())
         lit |= 1u << (uint32_t)ui.layer;
     else if (ui.page != PG_HOME)
-        lit |= 1u << (ui.group_btn == G_MENU ? B_HOME : ui.group_btn);
+        lit |= 1u << (ui.group_btn == G_MENU ? B_HOME : ui.group_btn == G_LFOADV ? B_LFO : ui.group_btn);
     else
         lit |= 1u << B_HOME;                 /* (MAIN: HOME lit, as a button lights its own pages) */
     if (seq_dirty())
@@ -3330,7 +4328,7 @@ static void draw_top(int bat, uint32_t now)
     } else if (seq_count()) {
         int_text(seq_count(), t);
         cv_text(72, at_mid(&FONT_XS, 12), &FONT_XS, t, TC(REC));
-    } else {
+    } else if (!seq_motion_mode_on()) {      /* (MOTION RECORD: its name there instead, below) */
         int_text((int32_t)bar + 1, t);
         text_cat(t, "/");
         {
@@ -3361,11 +4359,16 @@ static void draw_top(int bat, uint32_t now)
 #ifdef NW_HD
     hd_quiet--;
 #endif
-    if (r == REC_ON || ((r == REC_COUNT || r == REC_TAKE) && blink))
+    if (seq_motion_mode_on()) {          /* MOTION RECORD: REC MOTION over the bars, the dot full with an M */
+        cv_rect(34, 4, 52, 17, TC(BG));  /* (MOTION where the bars were, clear of the tempo; with the dot: REC MOTION) */
+        cv_text(34, at_mid(&FONT_XS, 12), &FONT_XS, "MOTION", TC(REC));
+        circle(2 * 184 + 1, 2 * 12 + 1, 5.5f, 0, TC(REC));
+        cv_text(184 - text_w(&FONT_T, "M") / 2 + 1, at_mid(&FONT_T, 12), &FONT_T, "M", TC(BG));
+    } else if (r == REC_ON || ((r == REC_COUNT || r == REC_TAKE) && blink))
         circle(2 * 184 + 1, 2 * 12 + 1, 5.5f, 0, TC(REC));
     else
         circle(2 * 184 + 1, 2 * 12 + 1, 5.5f, 1.2f, r == REC_ARMED ? TC(REC) : TC(DIM));
-    if (seq_cfg.rec_replace) {           /* REPLACE: an R in the record dot (OVERDUB: none) */
+    if (seq_cfg.rec_replace && !seq_motion_mode_on()) {   /* REPLACE: an R in the record dot (OVERDUB: none) */
         int filled = r == REC_ON || ((r == REC_COUNT || r == REC_TAKE) && blink);
         cv_text(184 - text_w(&FONT_T, "R") / 2 + 1, at_mid(&FONT_T, 12), &FONT_T, "R",
                 filled ? TC(BG) : r == REC_OFF ? TC(SUB) : TC(REC));
@@ -3804,6 +4807,26 @@ static const char *set_label(uint32_t id)   /* a setting's name in full, as the 
     case KN_AUTOLOOP: return "AUTO LOOP";
     case KN_FACTORY: return "FACTORY RESET";
     case KN_EDENTER: return "EDITOR";
+    case KN_STALL: return "STALLS";
+    case KN_PEAK: return "RENDER PEAK";
+    case KN_STKIRQ: return "IRQ STACK";
+    case KN_L1TO: case KN_L2TO: return "LFO DEST";
+    case KN_MOLANE: return "MOTION LANE";
+    case KN_MOON: return "LANE ON";
+    case KN_MOGLIDE: return "GLIDE";
+    case KN_MOCLEAR: return "CLEAR LANE";
+    case KN_L1AMT: case KN_L2AMT: return "LFO DEPTH";
+    case KN_L1STYLE: case KN_L2STYLE: return "LFO PRESET";
+    case KN_L1SPEED: case KN_L2SPEED: return "LFO RATE";
+    case KN_STKMAIN: return "MAIN STACK";
+    case KN_UIDRAW: return "UI DRAW";
+    case KN_HPSAFE: return "HEADPHONE SAFE";
+    case KN_KEYREAD: return "KEY READ";
+    case KN_KLRAW: return "KEY RAW";
+    case KN_KLLIT: return "KEY LEDS LIT";
+    case KN_KLCORR: return "KEY READ VALUE";
+    case KN_LFOFPS: return "LFO FPS";
+    case KN_BENCH: return "BENCHMARK";
     case KN_BATT: return "BATTERY";
     case KN_AUTOSAVE: return "AUTOSAVE";
     case KN_ABOUT: return "VERSION";
@@ -3888,7 +4911,7 @@ static const char *bar_title(void)      /* SEQ held: "STEPS BAR 2/4" */
 static void draw_foot(uint32_t now)
 {
     uint32_t ch = set.channel, k, q, np, pi = 0;
-    int setp = ui.group_btn >= NB && !layer_shown();   /* nullwave's settings, the menu */
+    int setp = ui.group_btn >= NB && ui.group_btn != G_LFOADV && !layer_shown();   /* nullwave's settings, the menu */
     uint16_t c = setp ? th.ch[0] : th.ch[ch];
     int32_t x, ty = at_base(&FONT_T, 205) - 194;
     const uint16_t *kn = knobs_now();
@@ -3925,7 +4948,12 @@ static void draw_foot(uint32_t now)
         text_cat(st, n);
         title = st;
     }
-    else
+    else if (ui.group_btn == G_LFOADV) {   /* (the LFOs' ADVANCED pages: said so) */
+        static char at[24];
+        copy_text(at, "ADVANCED ", 24);
+        text_cat(at, PAGE_TITLE[ui.page]);
+        title = at;
+    } else
         title = PAGE_TITLE[ui.page];
     if (now < ui.msg_until) {
         x = cv_text(4, ty, &FONT_T, ui.msg[0], c);
@@ -3964,11 +4992,14 @@ static void draw_foot(uint32_t now)
             if (kn[k] == KN_NONE)
                 continue;
             v = kn_value(kn[k], t);
-            knob(cx, 225 - 194, v, c);
-            text_fit(cx + 13, at_base(&FONT_T, 219 - 194), &FONT_T, kn_label(kn[k]), TC(SUB), 34);
-            if (text_w(f, t) > 34)
-                f = &FONT_XS;
-            text_fit(cx + 13, at_base(f, 233 - 194), f, t, TC(FG), 34);
+            {
+                int off = kn_unused(kn[k]);   /* (does nothing here: dim) */
+                knob(cx, 225 - 194, v, off ? TC(DIM) : c);
+                text_fit(cx + 13, at_base(&FONT_T, 219 - 194), &FONT_T, kn_label(kn[k]), off ? TC(DIM) : TC(SUB), 34);
+                if (text_w(f, t) > 34)
+                    f = &FONT_XS;            /* (a long word in the small type, up to the next knob's ring) */
+                text_fit(cx + 13, at_base(f, 233 - 194), f, t, off ? TC(DIM) : TC(FG), k < SYN_KNOBS - 1u ? 37 : 44);
+            }
         }
     }
     cv_blit(0, 194);
@@ -4239,7 +5270,8 @@ static void draw_(uint32_t now)
             ui.sig_row[i] = 0;
     }
     h = sig_add(2166136261u, (uint32_t)(bat + 1));
-    h = sig_add(h, seq_slot() << 24 | seq_scene() << 16 | (uint32_t)(seq_queued() + 1) << 8 | seq_rec());
+    h = sig_add(h, seq_slot() << 24 | seq_scene() << 16 | (uint32_t)(seq_queued() + 1) << 8 | seq_rec()
+                   | (uint32_t)seq_motion_mode_on() << 7);
     h = sig_add(h, (uint32_t)seq_playing() << 1 | blink);
     h = sig_add(h, seq_bpm10() << 8 | (uint32_t)seq_count());
     h = sig_add(h, sel_bar(set.channel) << 8 | seq_pat(set.channel)->bars << 4 | song.mode);
@@ -4403,10 +5435,12 @@ void app_ui_init(void)
 {
     uint32_t ch, k;
     touch_on(1);                             /* velocity and pressure: the keys' readings on */
+    touch_key_read(!prefs.key_read);         /* KEY READ: COMPENSATE (0) or BLANK (1) */
     keys_config();
     ui.theme_drawn = 0xFF;
     ui.layer = -1;
     ui.held_step = -1;
+    memset(ui.lfo_base, -1, sizeof ui.lfo_base);   /* (no PRESET taken yet) */
     ui.logo_on = 1;
     ui.logo_t0 = plat_ms();
     ui.input_t = ui.logo_t0;
@@ -4435,6 +5469,7 @@ void app_frame(void)
 {
     uint32_t i, now = plat_ms();
     editor_poll();
+    synth_bench_tick(now);               /* (the benchmark's notes, while it runs) */
     if (factory_step())                  /* (a factory reset under way: nothing else, the ring filling) */
         return;
     {                                    /* a note left on: a voice held whose key is up, nothing else holding it (the
@@ -4451,8 +5486,8 @@ void app_frame(void)
                 n = synth_voice_view(ch, vv);
                 for (j = 0; j < n; j++) {
                     int held = 0;
-                    if (!vv[j].gate)
-                        continue;
+                    if (!vv[j].gate || app_midi_holds(ch, vv[j].note))
+                        continue;            /* (a MIDI keyboard's held note: held, however long) */
                     for (k = 0; k < NKEYS && !held; k++)
                         for (q = 0; q < 5u && !held; q++)
                             held = ui.key_ch[k] == ch && ui.key_note[k][q] >= 0
@@ -4493,6 +5528,7 @@ void app_frame(void)
         ui.copy_mode = 0;
     }
     synth_lowcut(prefs.lowcut && plat_headphones() != 1);   /* (the speaker only: headphones in, the lows stay) */
+    synth_hp_safe(prefs.hp_safe == 1u || (prefs.hp_safe == 0u && plat_headphones() == 1));   /* HEADPHONE SAFE */
     plat_usb_audio_full(prefs.usb_full);
     sysex_poll();
     speak();
@@ -4558,13 +5594,17 @@ void app_frame(void)
             ui.pv_y = (int16_t)(ui.pv_y + (d ? d : goal > ui.pv_y ? 1 : -1));
         }
     }
-    /* what the FM-1 keeps, written when it is quiet: the settings after 2 s, the song (AUTOSAVE) after 3 s stopped */
-    if (set_dirty && now - set_dirty_at > 2000u && now - ui.input_t > 1000u && !seq_playing()) {
+    /* what the FM-1 keeps, written when it is quiet: the settings after 2 s, the song (AUTOSAVE) after 3 s stopped; both
+     * only once nothing has sounded for ~300 ms (no voice, the effects' tails gone: synth_silent_blocks), so a flash erase
+     * (the interrupts off for up to ~17 ms: the sound and the keys' lights held) never cuts a note or a tail; with a
+     * master effect that never falls silent (DUST), once no voice has sounded and nothing was touched for 10 s */
+    if (set_dirty && now - set_dirty_at > 2000u && now - ui.input_t > 1000u && !seq_playing()
+        && (sound_quiet() || (no_voices() && now - ui.input_t > 10000u))) {
         set_dirty = 0;
         save_prefs();
     }
     if (prefs.autosave && seq_dirty() && !seq_playing() && seq_rec() == REC_OFF && now - ui.input_t > 3000u
-        && now > 5000u) {
+        && now > 5000u && (sound_quiet() || (no_voices() && now - ui.input_t > 10000u))) {
         if (seq_save(seq_slot()) != 0)
             prefs.autosave = 0;              /* (a song too big for its slot: no more tries; SAVE says why) */
     }
@@ -4589,5 +5629,26 @@ void app_frame(void)
         }
     }
     lights(now);
-    draw(now);
+    {                                    /* (a frame's drawing and the time between frames, averaged over ~16 frames;
+                                          * the LFO picture's redraws a second: SYSTEM 3, so a device shows them) */
+        static uint32_t last;
+        uint32_t t0 = synth_ticks(), t1, lr = ui.lfo_rows;
+        draw(now);
+        t1 = synth_ticks();
+        ui.draw_us += (int32_t)((t1 - t0) / 24u - ui.draw_us) / 16;
+        if (last)
+            ui.frame_us += (int32_t)((t0 - last) / 24u - ui.frame_us) / 16;
+        last = t0;
+        if (ui.lfo_rows != lr)
+            ui.lfo_frames++;
+        if (now - ui.lfo_fps_t >= 1000u) {   /* (a second with the picture on all through: kept) */
+            if (ui.lfo_frames && ui.lfo_on_all)
+                ui.lfo_fps = ui.lfo_frames;
+            ui.lfo_frames = 0;
+            ui.lfo_fps_t = now;
+            ui.lfo_on_all = 1;
+        }
+        if (graph_now() != GR_LFO)
+            ui.lfo_on_all = 0;
+    }
 }

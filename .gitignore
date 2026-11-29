@@ -7,3 +7,7 @@ __pycache__/
 app/web/words/
 /firmware.json
 _site/
+
+# fm1probe: built locally (swiftc -O -o tools/fm1probe/fm1probe tools/fm1probe/main.swift)
+tools/fm1probe/fm1probe
+tools/fm1probe/fm1probe.new

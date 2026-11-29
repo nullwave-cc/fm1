@@ -72,6 +72,8 @@ static int set_of(const char *name)      /* a set's number in samples.h, -1 not 
 }
 
 /* a voice reading a sample: one step, with the tone's low-pass and the bits */
+#define SMP_XF_LOG2 9
+#define SMP_XF (1 << SMP_XF_LOG2)          /* (a loop's crossfade, samples: ~12 ms at the recording's rate; a power of 2: a shift, no divide) */
 static inline int32_t smp_read(voice_t *v)
 {
     uint32_t p = v->ph[0];
@@ -131,14 +133,24 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     }
     step = smp_step(SMP_ZONE[z].root, m->pitch16, clamp(t->p[P_E1], -24, 24));
     for (i = 0; i < n; i++) {
-        int32_t x;
+        int32_t x, ll = loop && SMP_ZONE[z].loop >= 0
+                            ? v->s[3] - (int32_t)(SMP_ZONE[z].at + (uint32_t)SMP_ZONE[z].loop) : 0;
         if ((int32_t)v->ph[0] >= v->s[3]) {
-            if (loop && SMP_ZONE[z].loop >= 0)
-                v->ph[0] = SMP_ZONE[z].at + (uint32_t)SMP_ZONE[z].loop;
+            if (ll > 0)
+                v->ph[0] -= (uint32_t)ll;   /* (back by the loop's length: its overshoot kept) */
             else
                 break;                   /* (the end: silent until the voice's release ends it) */
         }
         x = smp_read(v);
+        if (ll > 2 * SMP_XF) {           /* LOOP: the last SMP_XF samples crossfaded into the ones a loop back, so the
+                                          * jump to the loop's start is no step (a held flute clicked each time round) */
+            int32_t left = v->s[3] - (int32_t)v->ph[0];
+            if (left >= 0 && left < SMP_XF) {
+                uint32_t q = v->ph[0] - (uint32_t)ll;
+                int32_t a = smp_at(q), b = smp_at(q + 1u), y = a + (((b - a) * (int32_t)(v->ph[1] >> 2)) >> 14);
+                x += ((y - x) * (SMP_XF - left)) >> SMP_XF_LOG2;   /* (16-bit samples: the product fits 32 bits) */
+            }
+        }
         smp_advance(v, step);
         x = tone_lp(v, x, cut);
         if (drv)
@@ -173,7 +185,7 @@ static const engine_t ENG_SAMPLE = {
 /* ----------------------------------------------------------------- GRAIN --- */
 #define NGRAIN 4
 typedef struct { uint32_t pos, frac, step; uint16_t age, len; } grain_t;
-static grain_t grain_st[NPART][NVOICE][NGRAIN];
+static grain_t grain_st[NPART][3][NGRAIN];   /* (GRAIN's three voices' grains: its poly) */
 
 static void grain_note_on(track_t *t, voice_t *v)
 {
@@ -184,13 +196,13 @@ static void grain_note_on(track_t *t, voice_t *v)
     v->s[1] = 0;                         /* the next grain: now */
     v->s[2] = 0;
     v->s[5] = (int32_t)(v->age * 2654435761u) | 1;
-    memset(grain_st[part % NPART][k % NVOICE], 0, sizeof grain_st[0][0]);
+    memset(grain_st[part % NPART][k % 3u], 0, sizeof grain_st[0][0]);
 }
 
 static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     int z = v->s[0];
-    uint32_t i, g, part = (uint32_t)(t - trk) % NPART, k = (uint32_t)(v - t->v) % NVOICE;
+    uint32_t i, g, part = (uint32_t)(t - trk) % NPART, k = (uint32_t)(v - t->v) % 3u;
     grain_t *gs = grain_st[part][k];
     int32_t pos = clamp(t->p[P_E1], 0, 127), size = clamp(t->p[P_E2], 0, 127), dens = clamp(t->p[P_E3], 0, 127);
     int32_t ptch = clamp(t->p[P_E4], -24, 24), sprd = clamp(t->p[P_E5], 0, 127), rnd = clamp(t->p[P_E6], 0, 127);
@@ -211,13 +223,24 @@ static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             for (g = 1; g < NGRAIN; g++)
                 if (gs[g].age >= gs[g].len && gs[slot].age < gs[slot].len)
                     slot = g;
-            gs[slot].pos = SMP_ZONE[z].at + (uint32_t)clamp(start, 0, (int32_t)len - 2);
-            gs[slot].frac = 0;
-            gs[slot].step = smp_step(SMP_ZONE[z].root, m->pitch16 + (int32_t)((r & 0xFFu) * (uint32_t)rnd / 256u) - rnd / 2,
-                                     ptch);
-            gs[slot].age = 0;
-            gs[slot].len = (uint16_t)(glen > 60000u ? 60000u : glen);
             v->s[1] = (int32_t)every;
+            if (gs[slot].age < gs[slot].len) {   /* (every grain still sounding: none cut off mid-window, a click; the
+                                          * next one waits its turn) */
+                v->s[1] = 64;
+            } else {
+                uint32_t gl = glen > 60000u ? 60000u : glen, st;
+                st = smp_step(SMP_ZONE[z].root, m->pitch16 + (int32_t)((r & 0xFFu) * (uint32_t)rnd / 256u) - rnd / 2, ptch);
+                {                        /* (the whole grain inside the sample: one that ran off its end stopped
+                                          * mid-window, a click) */
+                    int32_t need = (int32_t)(((uint64_t)gl * st) >> 16) + 4;
+                    start = clamp(start, 0, (int32_t)len - 2 - need);
+                }
+                gs[slot].pos = SMP_ZONE[z].at + (uint32_t)clamp(start, 0, (int32_t)len - 2);
+                gs[slot].frac = 0;
+                gs[slot].step = st;
+                gs[slot].age = 0;
+                gs[slot].len = (uint16_t)gl;
+            }
         }
         for (g = 0; g < NGRAIN; g++) {
             grain_t *gr = &gs[g];
@@ -241,7 +264,7 @@ static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             gr->age++;
         }
         sum = tone_lp(v, sum >> 1, tone);
-        out[i] += voice_amp(clamp(sum, -32767, 32767), m, i);
+        out[i] += voice_amp(clamp(soft_knee(sum, 16384), -32767, 32767), m, i);   /* (grains piled up: rounded, not cut flat) */
     }
 }
 
@@ -249,7 +272,7 @@ static const preset_t GRAIN_PRESETS[] = {
     /*                    SRC POS SIZE DENS PTCH SPRD RAND TONE */
     {.name = "CLOUD PAD", .e = {0, 50, 90, 70, 0, 40, 10, 100}, .env = {70, 80, 110, 90}},
     {.name = "GLITCH", .e = {3, 20, 25, 110, 0, 90, 40, 120}, .env = {0, 60, 100, 20}},
-    {.name = "FROZEN", .e = {1, 64, 110, 80, 0, 8, 4, 90}, .env = {90, 80, 120, 100}},
+    {.name = "FROZEN", .e = {1, 64, 110, 80, 0, 8, 4, 90}, .env = {78, 80, 120, 100}},
     {.name = "SHIMMER", .e = {2, 40, 70, 90, 12, 60, 20, 115}, .env = {60, 80, 110, 90}},
 };
 

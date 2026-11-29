@@ -44,11 +44,24 @@ expect peak_db_min -40
 key 7 up
 tap HOME
 wait 1500
-# MOD 1 is ENV 2 > CUT ready: its amount up (to the top), a held note's cutoff moves
-tap LFO
-tap LFO
-tap LFO
-tap LFO
+# MOD 1 is ENV 2 > CUT ready: its amount up (to the top), a held note's cutoff moves. The mod slots are the LFO's
+# ADVANCED pages: LFO held + SELECT (LFO MORE, LFO 2 MORE, LFO VOICE, LFO 2 VOICE, LFO DEST, MOD 1..8), SELECT a page
+# each turn
+press LFO
+wait 50
+turn SELECT 1
+wait 30
+turn SELECT 1
+wait 20
+turn SELECT 1
+wait 20
+turn SELECT 1
+wait 20
+turn SELECT 1
+wait 20
+turn SELECT 1
+wait 20
+release LFO
 wait 30
 expect page 60
 turn K3 40
@@ -86,3 +99,56 @@ wait 300
 reboot
 wait 1800
 expect slot1 63
+# LFO 2: the LFO button's third page (LFO, LFO SHAPE, LFO 2): its PRESET WOBBLE (the third) routes it through a slot
+# of its own (MOD 8: LFO2 > CUTOFF, DEPTH 40); a held note's cutoff moves; its graph (on by default) moves with its
+# real output; kept with the song
+tap HOME
+wait 300
+tap LFO
+tap LFO
+tap LFO
+wait 30
+expect page 67
+turn K1 1
+wait 20
+turn K1 1
+wait 20
+turn K1 1
+wait 30
+expect sp:102 7
+expect sp:103 1
+expect sp:104 40
+key 7 down 100
+wait 600
+expect mod_cut >0
+key 7 up
+tap HOME
+wait 300
+tap LFO
+tap LFO
+tap LFO
+wait 30
+expect page 67
+expect graph 3
+key 7 down 100
+wait 300
+shot graph-lfo2.png
+key 7 up
+tap HOME
+wait 1500
+tap SAVE
+wait 30
+tap SAVE
+wait 30
+tap SAVE
+wait 300
+reboot
+wait 1800
+expect slot8 40
+# ENV 2 MORE (ENV, fourth): its curve and LOOP
+tap ENV
+tap ENV
+tap ENV
+tap ENV
+wait 30
+expect page 74

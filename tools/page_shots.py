@@ -41,10 +41,10 @@ def walk(button, names, channel=None, shift=False):
 
 # the default song: ANALOG, FM6, SAMPLE, WHEEL, PHASE on channels 1-5 (0-4 here), the kit on channel 6 (5)
 walk("ENV", ["ENV_ENV", "ENV_DEST"], channel=0)
-walk("LFO", ["LFO_LFO", "LFO_LFO2", "LFO_DEST"], channel=0)
+walk("LFO", ["LFO_LFO", "LFO_LFO2"], channel=0)
 walk("FX", ["FX_FX", "FX_FILTER", "FX_SLICER", "FX_INSERT", "FX_INSERT2", "FX_DELAY", "FX_REVERB"], channel=0)
 walk("SEL", ["SEL_KEY", "SEL_KEY2"], channel=0)
-walk("EDIT", ["EDIT_EDIT1", "EDIT_EDIT2", "EDIT_FILTER", "EDIT_VOICE", "EDIT_VOICE2"], channel=0)
+walk("EDIT", ["EDIT_EDIT1", "EDIT_EDIT2", "EDIT_FILTER", "EDIT_VOICE", "EDIT_VOICE2", "EDIT_PITCH"], channel=0)
 walk("EDIT", ["FM6_EDIT1", "FM6_EDIT2", "FM6_OPERATOR", "FM6_OPENV", "FM6_OPERATOR2"], channel=1)
 walk("EDIT", ["DRUM_EDIT1", "DRUM_EDIT2", "DRUM_LANES", "DRUM_LANES2"], channel=5)
 walk("ARP", ["ARP_ARP", "ARP_ARP2"], channel=0)
@@ -71,6 +71,17 @@ page("PLAY_CHORD", "channel 1", "tap SEL", "turn K2 2", "turn K3 2", "turn K4 1"
 page("NAME", "channel 0", "press OCT-", "wait 30", "tap SAVE", "wait 30", "release OCT-")
 page("MAIN", "channel 0")
 page("MAIN_PLAYING", "channel 0", "wait 900")   # (the demo left it playing)
+# the LFO as the manual's recipes show it: PRESET VIBRATO with a note held, then the graph of PRESET WOBBLE
+page("LFO_VIBRATO", "channel 0", "tap LFO", "turn K1 1", SETTLE, "key 0 down 110", "wait 400")
+page("LFO_WOBBLE", "channel 0", "tap LFO", "wait 30", "turn K1 2", SETTLE, "key 0 down 110", "wait 400")
+# FINE: OCT- held, RATE a tenth at a time, its value in Hz with its decimals; then the SHAPE page, its PHASE turned
+page("LFO_FINE", "channel 0", "tap LFO", "wait 30", "turn K1 -2", SETTLE, "key 0 down 110", "wait 300", "press OCT-",
+     "wait 30", "turn K2 3", "wait 30", "turn K3 7", "wait 120")
+page("LFO_SHAPE", "channel 0", "tap LFO", "wait 30", "turn K1 2", "tap LFO", "wait 30", "turn K4 16", SETTLE,
+     "key 0 down 110", "wait 400")
+# unison on (VOICE: VCE UNI), then VOICE 2's DETUNE and SPRD up, a note held
+page("EDIT_UNI", "channel 0", "tap EDIT", "turn SELECT 3", "turn K1 3", "turn SELECT 1", "turn K2 25", "turn K3 60",
+     SETTLE, "key 0 down 110", "wait 300")
 
 
 # channels 1-5: PRESETS turned so far, then a ready name (KNOB 3): 1 BASS (SQR BASS), 2 ARP (BELL), 3 LEAD (SAX),

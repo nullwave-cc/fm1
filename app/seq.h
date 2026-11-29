@@ -68,6 +68,7 @@ typedef struct {
     synth_mod_t mod[NCH];                /* each channel's ENV 2 and mod slots (SONG_VER 5) */
     char sname[NCH][SYN_NAME];           /* each channel's sound's own name (a user preset's), 0-padded; empty:
                                           * its preset's (SONG_VER 5) */
+    synth_mod2_t mod2[NCH];              /* the rest of each channel's modulation: LFO 2, slots 5..8 (SONG_VER 6) */
     pat_t pat[NCH][NPAT];
 } song_t;
 
@@ -129,6 +130,25 @@ void seq_step_note(uint32_t ch, uint32_t s, int32_t d);
 void seq_step_vel(uint32_t ch, uint32_t s, int32_t d);
 void seq_step_ratchet(uint32_t ch, uint32_t s, int32_t d);
 void seq_step_nudge(uint32_t ch, uint32_t s, int32_t d);
+/* motion: knob turns recorded as locks that glide (seq.c): a lock's len MO_POINT, MO_OFF the lane off, MO_STEP held */
+#define MO_POINT 0x80u
+#define MO_OFF 0x40u
+#define MO_STEP 0x20u
+#define MO_LANES 4u                      /* parameters moving at once in a pattern */
+#define MO_HOLD_MS 1000u                 /* a knob turned takes its parameter over for this long */
+int seq_motion_rec(uint32_t ch, uint32_t id, int32_t v);   /* 0 written, -1 the pattern full, 1 not recording */
+void seq_motion_touch(uint32_t ch, uint32_t id);
+void seq_motion_mode(int on, uint32_t ch);   /* MOTION RECORD on / off (only knobs recorded; the notes kept) */
+int seq_motion_mode_on(void);
+uint32_t seq_motion_mode_ch(void);
+uint32_t seq_motion_lanes(uint32_t ch, uint8_t *ids);
+uint32_t seq_motion_points(uint32_t ch, uint32_t id);
+int seq_motion_at(uint32_t ch, uint32_t id, uint32_t pos, int32_t *v);
+uint32_t seq_motion_flags(uint32_t ch, uint32_t id);
+void seq_motion_set_flags(uint32_t ch, uint32_t id, uint32_t fl);
+void seq_motion_clear(uint32_t ch, uint32_t id);
+int seq_bar_locks_read(uint32_t ch, uint32_t bar, uint8_t *out, uint32_t max);   /* (0x71 op 3) */
+int seq_bar_locks_write(uint32_t ch, uint32_t bar, const uint8_t *in, uint32_t n);   /* (0x71 op 4) */
 int32_t seq_step_lock(uint32_t ch, uint32_t s, uint32_t id);   /* the lock's value, or SEQ_NOLOCK */
 void seq_step_lock_set(uint32_t ch, uint32_t s, uint32_t id, int32_t v);
 void seq_step_unlock(uint32_t ch, uint32_t s);  /* its nudge, ratchet and locks back to none */
@@ -175,6 +195,11 @@ int seq_song_rec_on(void);
 uint32_t seq_section(void);              /* song mode: the section playing */
 int seq_save(uint32_t slot);             /* 0 done, -1 too big, -2 the flash */
 int seq_load(uint32_t slot);             /* 0 done, -1 none there */
+#ifdef PLAT_HOST
+int seq_host_as_v5(uint32_t slot);
+int seq_host_ver(uint32_t slot);
+void seq_host_fill(uint32_t ch, uint32_t n);
+#endif
 void seq_new(void);
 int seq_slot_used(uint32_t slot);
 uint32_t seq_slot(void);

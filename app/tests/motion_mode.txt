@@ -1,0 +1,85 @@
+# MOTION RECORD (SEQ + REC; or REC on SEQ > MOTION): over a finished loop, only the knobs are recorded. The notes stay
+# byte for byte (the keys play live, nothing written or erased); REC MOTION shows in the top bar; one undo takes the
+# session back; REC (or SEQ + REC, or STOP) leaves it. Run by tests/run_tests.sh:
+#   app/build/host/nullwave_host app/tests/motion_mode.txt app/build/host
+wait 1800
+# a loop of two notes on channel 1
+tap REC
+wait 50
+key 3 down 100
+wait 200
+key 3 up
+wait 300
+key 5 down 100
+wait 200
+key 5 up
+wait 1500
+tap REC
+wait 100
+expect notes_n 2
+expect notes_mark 2
+expect mo_lanes 0
+# SEQ held + REC: MOTION RECORD (the loop already plays)
+press SEQ
+tap REC
+release SEQ
+wait 100
+expect mo_mode 1
+expect rec 0
+expect playing 1
+shot rec-motion.png
+# EDIT 2: CUT turned over a bar, and keys played meanwhile: heard, not written
+tap EDIT
+tap EDIT
+wait 50
+turn K1 -4
+wait 120
+turn K1 -4
+wait 120
+key 8 down 100
+turn K1 -4
+wait 120
+turn K1 -4
+wait 120
+key 8 up
+turn K1 -4
+wait 120
+turn K1 -4
+wait 120
+key 10 down 100
+wait 300
+key 10 up
+wait 2000
+expect mo_lanes 1
+expect mo_points:7 >0
+expect notes_same 1
+expect notes_n 2
+# REC: out of it; the motion plays on, the notes as they were
+tap REC
+wait 50
+expect mo_mode 0
+expect rec 0
+wait 500
+expect lock:7 <32767
+expect notes_same 1
+# one undo: the session's motion gone, the notes as they were
+press EDIT
+tap OCT-
+release EDIT
+wait 100
+expect mo_lanes 0
+expect notes_same 1
+# from SEQ > MOTION: REC goes in; STOP leaves
+tap SEQ
+tap SEQ
+tap SEQ
+wait 100
+expect page 76
+tap REC
+wait 50
+expect mo_mode 1
+tap PLAY
+wait 50
+expect mo_mode 0
+expect playing 0
+expect notes_same 1

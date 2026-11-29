@@ -7,7 +7,7 @@
 
 /* the sidebar: every section, the one you're in marked */
 .nw-toc{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 64px);overflow:auto;padding:72px 4px 40px 0;
-  overscroll-behavior:contain}
+  overscroll-behavior:contain;z-index:auto;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:0}
 .nw-toc .kicker{margin-bottom:16px}
 .nw-toc ol{list-style:none;margin:0;padding:0}
 .nw-toc li{margin:0}
@@ -31,7 +31,8 @@
 .nw-anchor{margin-left:10px;color:var(--faint);font-weight:400;opacity:0;transition:opacity .2s}
 .nw-doc h2:hover .nw-anchor,.nw-doc h3:hover .nw-anchor,.nw-anchor:focus-visible{opacity:1}
 .nw-pn{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:56px 0 0;padding-top:18px;
-  border-top:1px solid var(--line);font-size:14px}
+  border-top:1px solid var(--line);font-size:14px;position:static;z-index:auto;background:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:0}
 .nw-pn a{color:var(--dim);transition:color .2s}
 .nw-pn a:hover{color:var(--fg)}
 .nw-pn .up{font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
@@ -55,3 +56,28 @@
 }
 @media(prefers-reduced-motion:reduce){.nw-toc a,.nw-anchor,.nw-pn a{transition:none}}
 .nw-sheet .nw-toc .kicker{display:none}
+
+/* the manual's "Find anything" (tools/manual_plus.py): the search, the FM-1 to tap, its cards; the recipes' drawings */
+.nw-find{margin:8px 0 24px}
+.nw-search{display:block}
+.nw-search span{display:block;font:12px var(--mono);color:var(--dim);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.nw-search input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:12px 14px;border:1px solid var(--line);
+  border-radius:10px;background:var(--bg);color:var(--fg)}
+.nw-search input:focus{outline:2px solid var(--red);outline-offset:1px;border-color:transparent}
+.nw-hits{list-style:none;margin:10px 0 0;padding:0}
+.nw-hits li{padding:10px 0;border-bottom:1px solid var(--line)}
+.nw-hits a{display:block;font-weight:600;color:var(--fg)}
+.nw-hits span{display:block;color:var(--dim);font-size:14px;line-height:1.45;margin-top:2px}
+.nw-explore{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:center;margin:16px 0}
+.nw-explore .fm1-3d{aspect-ratio:3/2;width:100%}
+.nw-card{border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-height:150px}
+.nw-card h3{margin:4px 0 8px}
+.nw-card .try b{color:var(--red);font-weight:600}
+.nw-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 32px}
+.nw-chip{font:12px var(--mono);padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--fg);cursor:pointer}
+.nw-chip[aria-pressed="true"]{border-color:var(--red);color:var(--red)}
+.nw-how{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:center;margin:12px 0 28px}
+.nw-how .fm1-3d{aspect-ratio:3/2;width:100%}
+.nw-how .qs-press{margin:0 0 12px;padding-left:20px}
+.nw-how .qs-shot img{width:100%;max-width:240px;height:auto;border-radius:12px;border:1px solid var(--line)}
+@media (max-width:720px){.nw-explore,.nw-how{grid-template-columns:1fr}}

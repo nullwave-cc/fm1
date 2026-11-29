@@ -12,6 +12,145 @@ into that button's layer. **SHIFT** is OCT− or OCT+ held. Entries marked **◆
 
 ![The home screen](img/screen-ready.png)
 
+## I want to…
+
+Short recipes for the things people look for first. The drawing lights what to press; the search box above finds any
+word in this manual, a term (LFO, cutoff) or a plain one (wobble, wider, record a knob).
+
+### Make a sound move (an LFO)
+
+An LFO (low-frequency oscillator) moves part of the sound by itself: the pitch (vibrato), the volume (tremolo), the
+filter (a wobble). Tap **LFO**, then turn KNOB 1, PRESET: each preset is a complete movement you hear at once. KNOB 2
+RATE is how fast, KNOB 3 DEPTH how far (0: off), KNOB 4 DEST what it moves. A preset is where you start, not where you
+stop: tap LFO again for its SHAPE (WAVE, SYNC, RETRIG, PHASE), and every value it set can be turned; the preset's name
+then shows a * (WOBBLE*). The picture on the screen moves with every turn, on every LFO page. Tap on for LFO 2.
+
+press: LFO | KNOB1 | KNOB2 | KNOB3
+
+screen: LFO_VIBRATO
+
+### Make the filter wobble on the beat
+
+Tap **LFO** and turn PRESET to WOBBLE: the filter (cutoff) opens and closes once every eighth note, in time with the
+tempo. RATE changes the note length (1/4 slower, 1/16 faster); DEPTH how wide it opens. Hold OCT− and tap LFO
+to watch it: the wave above, the filter's curve moving below.
+
+press: LFO | KNOB1 | KNOB2
+
+screen: LFO_WOBBLE
+
+### Record a filter sweep (a knob's movement)
+
+With a loop playing, hold **SEQ** and tap **REC**: MOTION RECORD. Turn a knob (EDIT 2's CUT, say): the movement is
+recorded with the pattern and plays back, gliding, every time round. Your notes stay as they are. REC again to stop;
+EDIT + OCT− undoes it.
+
+press: PLAY STOP | SEQ,REC | EDIT | KNOB1 | REC
+
+screen: LOOP_MAIN
+
+### Make it wider (stereo, unison)
+
+EDIT's VOICE page: set VCE (voice mode) to UNI (unison: three voices a note). VOICE 2: DETUNE spreads their pitch
+(up to ±50 cents), SPRD (spread) places them left, centre and right.
+
+press: EDIT | KNOB1 | EDIT | KNOB2 | KNOB3
+
+screen: EDIT_UNI
+
+### Detune or transpose a sound
+
+EDIT's PITCH page: OCT (octaves), SEMI (semitones) and FINE (cents, ±50) tune the sound itself. For two oscillators
+beating against each other, the engine's own DTN (detune) is on EDIT 1.
+
+press: EDIT | KNOB1 | KNOB2 | KNOB3
+
+screen: EDIT_PITCH
+
+### Save a sound I made
+
+Tap **SAVE**, turn SELECT to USER: KNOB 1 picks a slot, KNOB 4 SAVE (turn twice) keeps the channel's sound there, with
+its LFOs, mod slots and name. The song keeps every channel's sound too, when you save it.
+
+press: SAVE | SELECT | KNOB1 | KNOB4
+
+screen: SAVE_USER
+
+### Fine-tune a value
+
+Hold **OCT−** (or OCT+) and turn a knob: **FINE**, a tenth of a step a detent instead of two steps, for the values
+that have tenths (CUT, RES, the engine's own cutoff, the LFO's RATE and DEPTH, ATK, DEC, REL, ENV 2's times, DETUNE,
+FINE, the LFO slots' amounts). The screen shows the exact value in its unit: CUT in Hz, the times in ms, RATE in Hz,
+DETUNE and FINE in cents, DEPTH in %, the rest with a decimal. Let go: the octave stays where it was. A value with no
+tenths moves one step a detent. The tenths are kept with the sound (the song, a scene, a user preset).
+
+press: OCT- | KNOB2 | KNOB3
+
+screen: LFO_FINE
+
+## Sound design in plain words
+
+A synth sound is a few parts in a row. Each has a standard name; this is what each does, and one thing to try.
+
+- **Oscillator** (OSC): makes the raw tone, its colour set by the WAVE (saw: bright and buzzy; square: hollow; sine:
+  pure). *Try:* EDIT 1, turn WAVE while you hold a note.
+- **Filter** (cutoff, resonance): takes away the bright part of the tone above the CUTOFF (CUT); RESONANCE (RES) makes
+  a peak at that point, a "wah". *Try:* EDIT 2 on ANALOG, sweep CUT down and up, then raise RES.
+- **Envelope** (ADSR): shapes a note over time: ATTACK (ATK, how it starts), DECAY (DEC), SUSTAIN (SUS, the level while
+  held), RELEASE (REL, how it ends). *Try:* ENV, a long ATK for a pad that swells in, a short REL for a pluck.
+- **LFO** (low-frequency oscillator): moves something by itself, slower than you hear as a tone: RATE how fast, DEPTH
+  how far, DEST what it moves. *Try:* LFO, PRESET VIBRATO, then TREMOLO, then WOBBLE.
+- **Mod slot** (modulation matrix): connects a SOURCE (an envelope, an LFO, velocity, pressure, the mod wheel) to a
+  DEST (destination) by an AMOUNT, with VIA scaling it. *Try:* hold LFO and turn SELECT to MOD 1: SRC VEL, DEST CUT,
+  AMT 40: playing harder opens the filter.
+- **Unison and detune**: several voices a note, a little out of tune with each other, for a big, wide sound. *Try:*
+  EDIT, VOICE: VCE UNI, then VOICE 2: DETUNE and SPRD.
+
+## LFO reference
+
+**The LFO pages (tap LFO: LFO, LFO SHAPE, LFO 2, LFO 2 SHAPE).** LFO: KNOB 1 PRESET (LFO PRESET), KNOB 2 RATE (LFO
+RATE), KNOB 3 DEPTH (LFO DEPTH), KNOB 4 DEST (LFO DEST). LFO SHAPE: KNOB 1 WAVE, KNOB 2 SYNC, KNOB 3 RETRIG, KNOB 4
+PHASE. A preset sets them all at once; each can then be turned on its page, and the preset is shown with a * (WOBBLE*)
+once one is: its starting point, tweaked.
+
+| PRESET | What you hear | Its settings |
+|---|---|---|
+| VIBRATO | the pitch wavers gently | SINE, about 5.5 Hz, to PITCH |
+| TREMOLO | the volume rises and falls | SINE, about 6 Hz, to AMP |
+| WOBBLE | the filter opens and closes on the beat | SINE, synced 1/8, to CUTOFF |
+| SWEEP | the filter rises and falls slowly | TRI, about 0.35 Hz, to CUTOFF |
+| AUTOPAN | the sound moves left and right | SINE, about 0.5 Hz, to PAN |
+| S&H | the filter jumps to random steps | S&H (sample and hold), synced 1/16, to CUTOFF |
+| DRIFT | each note wanders in pitch, like an old analog synth | DRIFT, per note (POLY), to PITCH |
+| GATE | the volume chops on and off in time | SQUARE, synced 1/16, to AMP |
+| CUSTOM | your own: shown when the LFO was set by hand, from no preset | |
+
+RATE is in Hz, or a note length when the LFO is synced: SYNC 4/1, 2/1, 1/1 (bars), 1/2 … 1/64, each straight, dotted
+(.) and triplet (T), a knob going through them slow to fast (4/1. … 1/64T). DEPTH 0..63 (0: off; FINE: in % of its
+reach, a tenth at a time). DEST: PITCH, CUTOFF (CUT on the knob; on engines with no filter of their own, their tone
+value), SHAPE, AMP (volume), PAN.
+
+**The picture.** On every LFO page (LFO, SHAPE and the ADVANCED ones) the screen draws what the LFO gives from a note's
+start, as the sound has it: its DELAY (still, marked), its FADE (growing, marked), then its cycles (two at least; a
+faster rate shows more in the same time) with its WAVE, PHASE, SLEW and POL; FREE draws it from where it ran on to.
+The red dot is where the LFO is as you hear it (the time the sound and the screen each take to reach you allowed for), and under it what it moves: the filter's corner, the volume bar, the pan, the
+pitch on a staff. Each turn redraws it. SHIFT + LFO turns the picture off (and on again).
+
+**ADVANCED (hold LFO and turn SELECT).** The pages LFO MORE, LFO 2 MORE (POL, FADE, DELAY, SLEW), LFO VOICE, LFO 2
+VOICE (VOICE; LFO 1 also RANGE), LFO DEST and the mod slots, MOD 1 to MOD 8:
+
+- **WAVE:** SINE, TRI (triangle), SAW (rising), SQUARE, S&H (sample and hold: a random step a cycle), S&G (sample and
+  glide: random, smoothly), SAW DN (falling), DRIFT (a slow random walk).
+- **SYNC:** OFF (RATE in Hz) or tempo sync (a note length: 4/1 to 1/64, straight, dotted, triplet).
+- **RETRIG:** RETRIG (restarts at each note, key sync), FREE (runs on), ONESHOT (one cycle, then holds: an extra
+  envelope).
+- **POL** (polarity): BI (bipolar, up and down) or UNI (unipolar, up only).
+- **VOICE:** MONO (one LFO for every note) or POLY (one per note, each from its own start).
+- **FADE:** fade-in time after a note. **DELAY:** waits this long after a note before it starts.
+- **SLEW:** smooths the edges (S&H and SQUARE glide instead of jumping).
+- **PHASE:** where in its cycle a note starts it, in degrees. **RANGE** (LFO 1): NORM (0.05 to 27 Hz) or WIDE (0.01
+  to 200 Hz, as LFO 2).
+
 ## Installing, and going back to stock
 
 nullwave is early software, so back up first. Make a full flash backup of the FM-1 with
@@ -90,17 +229,17 @@ python3 base/tools/fm1_install.py nullwave.fwsc
 |---|---|---|---|---|
 | **FX** | FX, FILTER, SLICER, INSERT, INSERT 2, DELAY, REVERB | Punch-in layer: 27 effects on the keys while held; K1 FILT (master DJ filter), K2 DUST, K3 DUCK, K4 the channel's one-knob filter | **◆** graph (FILTER, SLICER, INSERT, DELAY) | FX + OCT−: reverb throw, FX + OCT+: echo throw (while held). FX + SELECT: punch-in fade |
 | **SEL** | KEY, KEY 2 | Key layer: K1 CHORD, K2 SCALE, K3 KEYS, K4 TRANSPOSE | **◆** graph (the scale on a keyboard) | SEL + key: the song's root |
-| **ENV** | ENV, ENV DEST | — | **◆** graph (the ADSR, the playing voice on it; the envelope on each destination) | — |
-| **LFO** | LFO, LFO 2, LFO DEST | — | **◆** graph (one cycle, phase, fade, a moving dot) | — |
+| **ENV** | ENV, ENV DEST, **◆** ENV 2, ENV 2 MORE | — | **◆** graph (the ADSR, the playing voice on it; the envelope on each destination) | — |
+| **LFO** | LFO (PRESET, RATE, DEPTH, DEST), **◆** LFO SHAPE (WAVE, SYNC, RETRIG, PHASE), **◆** LFO 2, **◆** LFO 2 SHAPE | **◆** held + SELECT: the ADVANCED pages (LFO MORE, LFO 2 MORE, LFO VOICE, LFO 2 VOICE, LFO DEST, MOD 1 … MOD 8) | **◆** the picture off or on (on by default: the LFO from a note's start, a dot on its real output, and what it moves under it: the filter, the volume, the pan, the pitch) | — |
 | **EDIT** | EDIT 1, EDIT 2, then the engine's own (FILTER on ANALOG; OPERATOR, OP ENV, OPERATOR 2 on FM6; LANES, LANES 2 on DRUM), VOICE, VOICE 2, PITCH | Erase layer: K1 SHIFT, K2 LENGTH (×2 / ½), K3 TRANSPOSE | **◆** graph (a scope of the channel; the engine filter's curve) | EDIT + key: erase that note (playing: where the playhead passes while held; stopped: all of it). EDIT + the black keys by their printed legends: OP1–OP6 (FM6: that operator's page; held 0.5 s: the operator muted or back; other engines: OP1, OP2 open EDIT 1, EDIT 2), PIT (the PITCH page), GLO (glide on / off), MONO, POLY (the voice mode); on DRUM, black keys 1–8 mute its lanes instead. EDIT + OCT−: undo, + OCT+: redo |
 | **GLO** | The song's pages: GLOBAL, MASTER, TEXTURE, TEXTURE 2, DRUMS | Mix layer: D4 MIDI LEARN, E4 fill while held, C4 the next bar a fill, F4–D5 mute channels 1–6, black keys F#4–F#5 solo them, G5 tap tempo; K1–K4 levels of channels 1–4 | **◆** the SETTINGS screen | — |
 | **HOME** | Back to MAIN (HOME is lit while MAIN is on screen). In SETTINGS: the next group. Hold a layer and tap HOME: the layer stays (its button again closes it) | The SETTINGS screen (held again: out) | **◆** MAIN as PLAY ↔ LOOP | — |
 | **SAVE** | The SONG page; on it, saves (tap twice). SELECT: PRESETS, USER, SONG, SCENE, CHAIN, TOOLS | Scene layer: keys 1–16 launch scenes; more keys in one hold chain them; F# copy; G# loop / song; A# song recording | **◆** NAME: the selected channel's name | — |
 | **ARP** | ARP, ARP 2 | Roll layer: held keys repeat at ROLL; OCT− held: ghost, OCT+: hard; K1 ROLL | **◆** graph (the note order over the octaves) | — |
-| **SEQ** | PATTERN, then NOTES (a synth) or DRUMS (a kit) | Step layer: keys are the 16 steps of a bar (a page of 16 steps); SELECT picks the bar (`STEPS BAR 2/4`, the top bar lights it; DRUMS follows it). K1 note, K2 DIV, K3 swing, K4 bars. Hold a step: K1 NOTE, K2 VEL, K3 RATCH (ratchet ×1–×4), K4 NUDGE; ALGORITHM picks a parameter to lock, PRESETS sets it | — | SEQ + SELECT or OCT−/OCT+: the bar. Held step + OCT−: clear its extras; + OCT+: fill condition (ALWAYS, FILL ONLY, NO FILL). On a kit, SEQ + black key: the lane to place |
+| **SEQ** | PATTERN, then NOTES (a synth) or DRUMS (a kit), **◆** MOTION (REC there: MOTION RECORD) | Step layer: keys are the 16 steps of a bar (a page of 16 steps); SELECT picks the bar (`STEPS BAR 2/4`, the top bar lights it; DRUMS follows it). K1 note, K2 DIV, K3 swing, K4 bars. Hold a step: K1 NOTE, K2 VEL, K3 RATCH (ratchet ×1–×4), K4 NUDGE; ALGORITHM picks a parameter to lock, PRESETS sets it | — | SEQ + SELECT or OCT−/OCT+: the bar. Held step + OCT−: clear its extras; + OCT+: fill condition (ALWAYS, FILL ONLY, NO FILL). On a kit, SEQ + black key: the lane to place. **◆** SEQ + REC: MOTION RECORD on / off (only knob moves recorded; the notes kept) |
 | **PLAY** | Play / stop (song mode: the chain) | — | **◆** HOLD: the keys latch their notes (tap one again: it ends); again: off | — |
 | **REC** | Playing: record on the selected channel (tap again to stop). Stopped: arm (REC page) | 2 s: clear the channel's pattern (recording, armed or not) | **◆** REC MODE: OVERDUB ↔ REPLACE | EDIT + REC: clear the channel at once |
-| **OCT−** / **OCT+** | Octave down / up on release, if nothing else was pressed. Both: octave 0 | SHIFT | — | — |
+| **OCT−** / **OCT+** | Octave down / up on release, if nothing else was pressed. Both: octave 0 | SHIFT; **◆** held + a knob: FINE (a tenth of a step a detent) | — | — |
 
 A tap (under half a second, nothing else touched) acts once, when you let go. A hold acts once, when its time comes
 (a layer after 0.35 s, or as soon as you use a key or knob; SETTINGS after 0.7 s; REC's clear after 2 s), and its
@@ -113,7 +252,8 @@ LOAD, SAVE, NEW, CLRSQ, INIT and user preset ERASE ask once (`AGAIN: …`); a se
 |---|---|
 | SHIFT + GLO | the SETTINGS screen, at SCREEN (as HOME held) |
 | SHIFT + ENV | the ENV or ENV DEST graph on or off |
-| SHIFT + LFO | the LFO graph on or off |
+| SHIFT + LFO | the LFO picture off or on (on by default) |
+| SHIFT + a knob | **◆** FINE: a tenth of a step a detent, the exact value shown in its unit (the octave stays) |
 | SHIFT + FX | the FILTER, SLICER, INSERT or DELAY graph on or off (from FX itself: on to FILTER) |
 | SHIFT + EDIT | the scope (EDIT 1, EDIT 2) or the engine filter's graph on or off |
 | SHIFT + ARP | the ARP graph on or off |
@@ -139,15 +279,34 @@ starts with (OFF by default) and clears the per-page choices.
 ## Pages
 
 **ENV:** ENV (ATK, DEC, SUS, REL); ENV DEST (FLT, PIT, SHP: how far the envelope moves the engine's cutoff, the pitch
-and the shape, −64..63); **◆** ENV 2 (ATK, DEC, SUS, REL: a second envelope of its own, for the mod slots: MOD 1 is
-ready as a filter envelope, ENV 2 → CUT, at AMT 0).
+and the shape, −64..63; **◆** CURVE, −64..63: the attack's shape, 0 straight, up a slow start that swells late, down a
+fast start that eases in); **◆** ENV 2 (ATK, DEC, SUS, REL: a second envelope of its own, for the mod slots: MOD 1 is
+ready as a filter envelope, ENV 2 → CUT, at AMT 0); **◆** ENV 2 MORE (CURVE: ENV 2's own shape, the same way;
+LOOP OFF / ON: ENV 2 goes round, attack then decay, for as long as the note is held, a rhythmic or wobbling
+envelope; its SUS is not used while it loops).
 
-**LFO:** LFO (RATE, WAVE SIN TRI SAW SQR S&H RND (a smooth random), PHS, FADE); LFO 2 (SYNC OFF, 4BAR … 1/32; TRIG
-NOTE / FREE; POL BI / UNI); LFO DEST (PIT, FLT, SHP, AMP, −64..63); **◆** MOD 1, MOD 2, MOD 3, MOD 4, the mod slots: SRC (OFF, ENV
-the volume's envelope, ENV2, LFO, VEL, PRS the key's pressure, RND a value each note), DEST (OFF, CUT the engine's
-cutoff, PIT, SHP the engine's shape: PWM, the sync sweep, SUPER's morph, AMP, PAN, LFO the LFO's depth) and AMT
-(−64..63). Each slot adds its source times its amount to its target, on top of ENV DEST and LFO DEST. The slots and ENV
-2 are the channel's, kept with the song and with a user preset (a scene's own sounds use the song's).
+**LFO:** two LFOs a channel. Tap LFO for LFO (PRESET, RATE, DEPTH, DEST), again for LFO SHAPE (WAVE, SYNC, RETRIG,
+PHASE), then LFO 2 and LFO 2 SHAPE (see **LFO reference** above for every preset and option). Hold LFO and turn SELECT
+for the ADVANCED pages (LFO MORE: POL, FADE, DELAY, SLEW; LFO VOICE: VOICE, RANGE; the same for LFO 2):
+- LFO DEST (PIT, CUT, SHP, AMP, −64..63): LFO 1's own routes, several at once. LFO 2 reaches its targets through the mod slots.
+- **◆** MOD 1, MOD 2, MOD 3, MOD 4, MOD 5, MOD 6, MOD 7, MOD 8, the mod slots: SRC, DEST, AMT (−64..63) and VIA. Each slot adds its source times its amount to
+  its target, on top of ENV DEST and LFO DEST.
+  - SRC: OFF, ENV the volume's envelope, ENV2, LFO, VEL, PRS the key's pressure, RND a value each note, LFO2, MW the
+    mod wheel (CC 1), KEY the note (C4 the middle; up the keys more, down less).
+  - DEST: OFF, CUT the engine's cutoff, PIT (63: two octaves), SHP the engine's shape (PWM, the sync sweep, SUPER's
+    morph), AMP, PAN, LFO (LFO 1's depth), LFO2 (LFO 2's depth), L1RT and L2RT (each LFO's rate, ±4 octaves), FINE
+    (the pitch, finely: 63 a semitone), RES, DRIVE (the channel's DST), DLY and REV (its sends), GLD (glide), E1 … E8
+    (the engine's own EDIT 1 and EDIT 2 values, in their order).
+  - VIA (OFF, VEL, PRS, MW): the slot's amount scaled by the note's velocity, the key's pressure or the mod wheel, so
+    an LFO reaches the cutoff only as hard as you play, or only as far as the wheel is up.
+
+**◆** A knob whose parameter does nothing on the sound as it is shows dim: FM6's and a kit's ATK, DEC, SUS, REL and
+CURVE (their operators' and pads' own envelopes play), an EDIT value the engine does not use, the channel filter's CUT
+and RES while FILTER is OFF, DTUNE unless VCE is UNI, SPRD while VCE is MONO or LEG, PRIO unless VCE is MONO or LEG, OCT, SEMI and FINE on SLICE and DRUM, a mod slot's AMT and VIA while its SRC or DEST is OFF, ENV 2 while no slot takes it.
+
+The slots, both LFOs' extras, the curves and ENV 2 are the channel's, kept with the song and with a user preset (a
+scene's own sounds use the song's). A song or a user preset from before LFO 2 loads as it was, with LFO 2 off and
+MOD 5 to MOD 8 empty.
 
 **FX:**
 
@@ -170,14 +329,46 @@ STRUM ±60 ms, VLEAD).
 **EDIT:** EDIT 1 and EDIT 2 are the engine's eight (below). ANALOG adds FILTER (TYPE LP / BP / HP, CUT, RES, KTR). FM6
 adds OPERATOR (OP, RATIO, FINE, LEVEL), OP ENV (OP, STAGE, RATE, LEVEL), OPERATOR 2 (OP, MODE, DTUN, VEL). DRUM adds
 LANES and LANES 2 (each lane's level). Then VOICE (VCE POLY / MONO / LEG / UNI, GLD, GLMOD RATE / TIME, PRIO LAST / LOW
-/ HIGH), VOICE 2 (ALLOC ROT / REUSE, DTUNE, PAN, MUTE) and PITCH (ENV: the envelope on the pitch, VIB: the LFO on
-it, TRANSP, GLD).
+/ HIGH), VOICE 2 (ALLOC ROT / REUSE, DTUNE, **◆** SPRD, MUTE) and PITCH (**◆** OCT, SEMI, FINE, ENV).
+
+- **MONO and LEG remember the notes you hold** (note memory, as a mono synth does). Hold C, press E: E plays. Let go of
+  E with C still down: C plays again. **PRIO** (note priority) picks which held note sounds: LAST (last-note priority,
+  the most recent: the default), LOW (the lowest held), HIGH (the highest held). **MONO** retriggers the note that comes
+  back (its envelope's attack again, from where it is); **LEG** (legato) does not: the envelope goes on and only the
+  pitch moves. GLD (glide) slides to it either way. Up to 12 notes are remembered; a sustain pedal (CC 64) keeps the
+  notes it holds, all-notes-off clears them. The same from the keys, MIDI in and the sequencer.
+- **◆ UNI** remembers them too: a held note whose voices a newer one took plays again when that one is let go.
+
+- **◆ VCE UNI** plays each note three times: one in the middle, two detuned around it by DTUNE (0 to ±50 cents,
+  finely at the low end), the three as loud together as one note POLY. **◆ SPRD** spreads the voices across the
+  stereo: UNI's three to left, centre and right, and in POLY each new note to its own place (centre, left, right,
+  half left, half right, round); 0 keeps them all in the middle. The channel's PAN (FX) still places the whole.
+- **◆ PITCH:** OCT (−3..3 octaves), SEMI (−12..12 semitones) and FINE (−50..50 cents) tune the sound itself, kept
+  with it (songs, scenes, user sounds); ENV is the envelope on the pitch (−64..63). The vibrato is the LFO's: TO PIT.
 
 **ARP:** ARP (MODE: OFF, UP, DN, UPDN, RND, ORD, REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, THUMB, WALK, CHORD; RATE 1/4 …
 1/32; OCT 1–4; GATE); ARP 2 (SWG, PROB, HOLD, ORD NOTE / PLAY). HOLD with MODE OFF latches the keys: each key's
 note stays on, tapped again it ends, HOLD off ends them all (SHIFT + PLAY does the same).
 
 **SEQ:** PATTERN (BARS 1–8; DIV 1/32, 1/16T, 1/16, 1/8T, 1/8, 1/4, 1/2, 1 BAR, 2 BAR; SWING; PATTERN 1–16).
+
+**◆ Motion (knob moves recorded):** while the transport plays and REC records the channel, turn any knob of its sound
+(a filter's CUT, the engine's EDIT values, the sends, the LFO's RATE …): the move is recorded with the pattern, a point
+at each step the knob passes, and plays back with it, gliding from point to point round the loop. The steps the knob
+does not pass keep what they had, so a second pass changes only what you move again; EDIT + OCT− undoes the pass. A
+pattern moves up to four parameters at once. The points share the pattern's 128 events with its notes (a smooth sweep
+takes a few: the recording keeps only the points a straight line would miss); a full pattern records no more and the
+screen says PATTERN FULL. Turning a knob while its move plays takes it over for a second, then the move goes on.
+SEQ's last page, MOTION, draws the pattern's moves with the playhead: LANE (MOTION LANE: which), ON (LANE ON: the move off
+without erasing it), GLIDE (OFF: each point held to the next) and CLEAR (CLEAR LANE, turn twice: the move erased,
+undone with EDIT + OCT−). The
+moves are kept with the pattern, its scenes and the song; a firmware before them plays each point as a step's lock.
+
+**◆ MOTION RECORD:** to record only knob moves over a finished loop, hold SEQ and tap REC (or tap REC on SEQ >
+MOTION). The loop plays (it starts if it was stopped), the top bar says MOTION beside a full record dot with an M, and
+every knob you turn on the channel is recorded as above. The notes are left exactly as they are: the keys still play,
+but nothing is written, erased or overdubbed. One EDIT + OCT− undoes the whole session's moves. REC, SEQ + REC again,
+or STOP leaves it.
 NOTES on a synth (NOTE# the note picked, PITCH, MOVE by a step, LENGTH). DRUMS on a kit (LANE, STEP, HIT, VEL).
 
 **GLO:**
@@ -219,10 +410,12 @@ nowhere else.
 | SCREEN | THEME DARK / LIGHT | KNOB ACCEL | GRAPHS OFF / ON | |
 | SCREEN 2 | HOME VIEW PLAY / LOOP | AUTO LOOP ON / OFF (playing or recording: LOOP) | | |
 | LIGHTS | BUTTON LIGHTS OFF / LOW / HIGH (the unlit buttons' and every key's glow, in every mode) | SCALE ON KEYS | | |
-| AUDIO | SPEAKER LOWCUT | USB AUDIO MASTER / FULL | FILTER RESO | |
+| AUDIO | SPEAKER LOWCUT | USB AUDIO MASTER / FULL | FILTER RESO | **◆** HP SAFE (HEADPHONE SAFE: AUTO / ON / OFF) |
 | SEQ | STEP ADVANCE | DRUM PREVIEW | SCENE LAUNCH (BAR, LOOP, NOW) | REC MODE (OVERDUB / REPLACE) |
 | SYSTEM | VERSION | AUTOSAVE | CPU | BATTERY (%, USB or CHARGING) |
-| SYSTEM 2 | FACTORY RESET (turn it, then hold PLAY 3 s) | EDITOR (turn it: the editor's page, below) | | |
+| SYSTEM 2 | FACTORY RESET (turn it, then hold PLAY 3 s) | EDITOR (turn it: the editor's page, below) | STALL (turn it: the details) | PEAK (turn it: all back to 0) |
+| SYSTEM 3 | IRQ (IRQ STACK: the sound's stack, its deepest use since the start, % of its size; turn it: the bytes) | MAIN (MAIN STACK: the same for the main loop) | **◆** DRAW (UI DRAW: a screen frame's drawing, ms, averaged) | **◆** BENCH (BENCHMARK: turn it and the FM-1 tests itself for 60 s, silent: every channel busy with heavy sounds and notes over them, as a loop with a part played on top; then OK and its slowest block, or BAD if a block ran late. Your sounds come back after. LFO FPS, which was here, is read with the editor's diagnostics now) |
+| SYSTEM 4 | **◆** KEY READ (COMP: a held key's column keeps its lights on while the key is read, the lights' pull on the reading taken off; BLANK: its column dark whenever it is read, as before 0.1.4) | RAW (KEY RAW: the held key's reading as read) | LIT (KEY LEDS LIT: its column's lights lit then, or DARK) | READ (KEY READ VALUE: its reading, the lights' pull taken off) |
 | MIDI 1/4 | CHANNEL 1 | CHANNEL 2 | CHANNEL 3 | CHANNEL 4 |
 | MIDI 2/4 | CHANNEL 5 | CHANNEL 6 | MIDI IN (NOTES, CLOCK, CH n) | OTHER CH (SEL / OFF) |
 | MIDI 3/4 | MIDI OUT (KEYS / SEQ) | BEND RANGE (1–12) | DRUM MAP (GM / 1-16) | FX CHANNEL |
@@ -263,9 +456,10 @@ engine until you name them (SHIFT + SAVE):
 | Engine, sound | ANALOG, SAW LEAD | FM6, TINE EP | SAMPLE, PIANO | WHEEL, FULL ORGAN | PHASE, BRASS | DRUM, DRUM KIT (named DRUMS) |
 
 **Voices.** Each channel plays up to 6 notes at once; FM6, SUPER and VOICE up to 4, SAMPLE, GRAIN and PHYS up to 3
-(MONO, LEG: 1). A note past that takes the oldest note's voice, so the newest always plays. All six channels also
-share one budget for their voices, so a loop of heavy chords thins out a little rather than the audio breaking up:
-see `VOICE LIMIT` in Troubleshooting. SETTINGS → SYSTEM → CPU shows the load (a few % standing by: silent channels,
+(MONO, LEG: 1). A note past that takes the oldest note's voice, so the newest always plays. All six channels together
+sound up to 16 voices (a UNI note's three counted); a note past that takes the place of one already let go (its tail),
+never a note you hold. They also share one budget for their voices, so a loop of heavy chords thins out a little
+rather than the audio breaking up: see `VOICE LIMIT` in Troubleshooting. SETTINGS → SYSTEM → CPU shows the load (a few % standing by: silent channels,
 effects and the master cost nothing then).
 
 **DRUM** has eight lanes: KICK (MIDI 36), SNARE (38), CLAP (39), HATCL (42), HATOP (46), TOM (45), RIM (37), BELL (56).
@@ -335,7 +529,8 @@ They last while held, and several stack.
   sounds on without a break, never struck again at the loop's start, until the transport stops, the scene changes
   or EDIT + its key erases it; played from the start, it is struck at its place and holds again. Drones and held
   notes are the last the voice budget ever fades. For a slow, evolving drone: LFO RATE 0 is 0.05 Hz (a 20 s
-  cycle), RATE 28 0.2 Hz.
+  cycle), RATE 28 0.2 Hz; with LFO MORE's RANGE WIDE (and on LFO 2), RATE 0 is 0.01 Hz, a cycle of almost three
+  minutes. VOICE POLY and WAVE DRIFT give each note a wander of its own.
 - **Undo / redo:** EDIT + OCT− / OCT+. **Clear:** EDIT + REC (at once), REC held 2 s, or SAVE → TOOLS → CLRSQ; each undone with EDIT + OCT−.
 
 ## Scenes and songs
@@ -362,7 +557,8 @@ While the song plays, LOOP's title says where it is (`SONG 3/5 A2`) and the CHAI
 ## MIDI
 
 Channels 1–6 on MIDI channels 1–6 (SETTINGS → MIDI; two never share). In: notes, pitch bend (BEND), poly aftertouch,
-sustain (CC 64), program change (the engine's preset; on DRUM, 0–8 the kit), CC 1 LFO pitch depth, 5 GLIDE, 7 and 11 level, 10 PAN, 71 RES,
+sustain (CC 64), program change (the engine's preset; on DRUM, 0–8 the kit), CC 1 the mod wheel (a vibrato from LFO 1, ±0.5 semitone at the top, while no slot uses MW as its SRC or VIA;
+with one, the wheel is that slot's and adds no vibrato; it changes nothing kept with the sound), 5 GLIDE, 7 and 11 level, 10 PAN, 71 RES,
 72 REL, 73 ATK, 74 CUT, 75 DEC, 91 REV, 93 CHO, 94 DLY, 121 reset. **MIDI LEARN:** GLO + D4, turn a knob, send a CC (8
 kept). FX CH: notes 36–62 on that channel hold the punch-ins. REMOTE: CC 102–115 press the buttons. Clock: SYNC
 follows USB, TRS or BLE; a lost clock (0.5 s) keeps its tempo. CLOCK sends clock over USB, also while stopped.
@@ -487,7 +683,8 @@ follows an outside clock while CLOCK is not INT, and a bar being recorded can't 
 SAVE (twice) to save, NEW (twice) for an empty song. Or simply tap SAVE twice from anywhere. Saving works while
 stopped. The FM-1 starts with the song you used last.
 
-**Autosave.** With AUTOSV on (the default), the song saves itself three seconds after you stop and leave it alone.
+**Autosave.** With AUTOSV on (the default), the song saves itself three seconds after you stop and leave it alone,
+once nothing is sounding any more (a note's release and the effects' tails let finish), so a save never cuts the sound.
 
 **Your sounds.** SAVE → USER saves the selected channel's sound in one of 32 slots, with LOAD and ERASE. A slot keeps
 the sound's name, as the channel shows it. Turning SLOT says each slot's name, or EMPTY. A loaded slot names the channel,
@@ -518,20 +715,65 @@ keeps the whole FM-1. Putting a song file back from the computer is not there ye
 - **`VOICE LIMIT`.** All the channels share one budget for their voices, each engine's voice weighed by what it
   costs (an FM6 or SUPER voice about ten ANALOG ones). A note that would go over it takes the place of the voice that
   matters least, on any channel: one already let go, the quietest first, else the oldest of the heaviest, faded out
-  rather than cut. The budget also follows the real load: when the sound engine runs past about 72 % of its time
-  (many FM6 chords, effects and filters in a loop), it tightens, and above about 85 % a voice fades at once; when the
-  load is easy again it comes back up over a few seconds. It never fades the last few voices: a load that stays high
+  rather than cut. The budget is the FM-1's own measure: it times every block of sound, learns what the effects and
+  each kind of voice really cost, and keeps the voices to what leaves the sound engine about a third of its time
+  spare, so it thins before a block can run late, not after; only if one still runs past about 85 % three blocks in a
+  row does a voice fade at once. It never fades the last few voices: a load that stays high
   with only a few notes is the effects', not the voices'. So the loop thins a little instead of the audio breaking
   up. Fewer notes held at once, a lighter instrument than FM6 or SUPER, or shorter releases help. SETTINGS → SYSTEM →
   CPU shows the load: a few % standing by.
 - **`CPU OVERLOAD`.** A block of sound did run late (a click may be heard): as for VOICE LIMIT.
 - **A note doesn't sound in a big chord.** Each channel plays up to 6 notes (FM6, SUPER and VOICE 4; SAMPLE, GRAIN
   and PHYS 3); a further note takes the oldest one's place.
-- **A setting seems stuck.** Settings are saved by themselves when the FM-1 is quiet; give it two seconds after a
-  change before switching off.
+- **A setting seems stuck.** Settings are saved by themselves when the FM-1 is quiet (nothing sounding); give it two
+  seconds of silence after a change before switching off.
 - **A computer shows an old name for the FM-1** (a name from an earlier firmware). macOS keeps the name a
   device had when it was first plugged in. Open Audio MIDI Setup (Window → Show MIDI Studio), delete the greyed-out
   (offline) devices of that name, and plug the FM-1 in again: it shows as FM-1.
+- **Some sounds are much louder or quieter than others.** The factory sounds are matched by **loudness**, how loud
+  they are to the ear (ITU-R BS.1770, in **LUFS**, as broadcast and streaming measure it): played as single notes at
+  velocity 100 with MASTER half way, each sits at about −19 LUFS, within 1 LU of the others: an instrument's level with
+  room above it, so a chord, a hard hit or MASTER at the top (about −7 LUFS) is loud without being squashed, and the
+  limiter almost never works. Each is also even across its keys (C1 to C6 within about 12 dB), and a chord is
+  not much louder than its notes (the channel takes a held chord down a little). A song or a user sound saved before
+  gets its factory sound's matched level the first time it loads. A sound you change a lot can still end up louder or
+  quieter: the channel's level (MIX) is for that; a lot of RES on the channel filter is evened out for you.
+- **A button's light dims while a key is held.** To read how hard a key is pressed (its velocity and pressure), the
+  FM-1 measures it through the column of lights it shares with some buttons (key 17 with HOME and REC, key 15 with
+  SAVE, and so on). The column's lights used to go dark while a held key was read, so its button looked dimmer. Now they
+  stay on (SETTINGS → SYSTEM 4, KEY READ: COMP) and the FM-1 takes their pull off the reading, learned as you play from
+  a dark reading now and then; the start of a press (its velocity) and its release are still read dark. If velocity or
+  pressure ever feel different, set KEY READ to BLANK (the old way). SYSTEM 4 shows a held key's reading raw and
+  corrected, so you can compare a key with its column's light on and off.
+- **A sound from the editor or a pack is louder or quieter than the factory ones.** Each sound carries its level
+  trim (**TRIM**, in the editor; the FM-1 keeps it with the sound in a song or a user slot). The factory sounds' are
+  matched by loudness; the packs' (Ochre, Gunmetal, Parallax) carry theirs from soundbank 1.2.0, matched the same way.
+  A sound from an older pack, or one made in the editor without it, takes its engine's first sound's trim; the switch
+  guard below still keeps a loud one from jumping at you.
+- **◆ Protecting your ears.** Three things keep the level safe:
+  - **The limiter**, always on: the output never goes over its **ceiling**, −1 dBFS, so nothing clips; at normal
+    levels it does nothing (at MASTER half way it touches 3 of the 81 factory sounds, a hard hit, by 2.5 dB at most).
+  - **A sound change never jumps**: a new sound fades in over ~40 ms, and for 3 s the output is held to no more than
+    about 3 LU over what you were just hearing, or over a matched sound's level at that volume, whichever is louder,
+    then lets the new sound come up to its own level over a second or two. So a much louder sound after a quiet one (a
+    pack's, your own) cannot hit your ears before you turn it down, and a matched sound picked after silence or a quiet
+    one plays at once at its full level.
+  - **HEADPHONE SAFE** (SETTINGS → AUDIO, HP SAFE): AUTO (the default) turns it on whenever headphones are plugged in;
+    ON always, OFF never. It lowers the ceiling to −6 dBFS and holds the loudness to about −16 LUFS (over ~0.4 s), 3 LU
+    over the matched sounds at half volume, so they play as they are and turning the volume up for a quiet sound can't
+    make the next loud one hurt. Off, the FM-1 is as loud as ever.
+- **A note held from a MIDI keyboard stops after a few seconds.** No more: a note a keyboard (or the editor) holds
+  keeps sounding until its note off, however long; only a note whose key is up everywhere is let go by the FM-1's
+  stuck-note sweep (a lost note off).
+- **A held note clicks.** A sampled sound's loop (FLUTE, and the like) now crossfades at its loop point, GRAIN
+  never cuts a grain off to start another and rounds the peaks where grains pile up, PHYS's strings (HARP, PLUCK)
+  no longer keep a DC from the pluck or clip its first peak flat, and the output fades to silence instead of stepping
+  to it; so a note and its tail stay smooth. If one of yours still clicks, send its name.
+- **The sound breaks up and the keys' lights flicker off.** SETTINGS → SYSTEM 2 shows what happened since it was last
+  reset: STALL (STALLS), how many times the sound was held up and the longest (in ms), and PEAK (RENDER PEAK), the
+  busiest moment of the sound engine (% of its time; over 100 % a late block) and how many blocks came late. Turning STALL says how many of the
+  stalls came while the FM-1 was saving to its memory, how many saves there were and the longest; turning PEAK puts
+  them all back to 0. Play the way that breaks up, then send those numbers with a report.
 - **Something is badly wrong.** Hold REC while switching on and reinstall, or go back to stock (Installing, above).
 
 ## Cheat sheet
@@ -579,3 +821,41 @@ keeps the whole FM-1. Putting a song file back from the computer is not there ye
 ## Not yet
 
 User samples; putting a backup back from the computer; more kits; ties and slides on steps.
+
+## Glossary
+
+- **ADSR:** the envelope's four stages: attack, decay, sustain, release (ATK, DEC, SUS, REL).
+- **AMP:** the amplifier: the volume.
+- **Bipolar / unipolar (POL: BI / UNI):** a modulation that moves both ways from where a value is set, or only up.
+- **Cutoff (CUT):** the filter's corner: the tone above it is taken away (a low-pass).
+- **DEPTH, AMOUNT (AMT):** how far a modulation moves its destination.
+- **DEST (destination):** what a modulation moves.
+- **Detune (DTN, DETUNE):** oscillators or voices a little out of tune with each other, for a thicker sound.
+- **Envelope (ENV):** a shape over a note's time; ENV is the volume's, ENV 2 a second one for the mod slots.
+- **Ceiling, limiter:** the most the output can reach (−1 dBFS; HEADPHONE SAFE −6 dBFS), and what holds it there,
+  turning the level down only when it would go over.
+- **Fine (fine-tune, FINE mode):** a value moved by less than a whole step: OCT− held while a knob turns, a tenth a
+  detent.
+- **Loudness, LUFS, LU:** how loud a sound is to the ear (ITU-R BS.1770: weighted as hearing is, over time), in loudness
+  units relative to full scale; a difference of 1 LU is 1 dB. The factory sounds sit at about −19 LUFS (MASTER half way).
+- **Glide (portamento, GLIDE):** the pitch sliding from one note to the next.
+- **Key sync (RETRIG):** the LFO starting again at each note.
+- **LFO:** low-frequency oscillator: a slow, repeating movement.
+- **Mod slot, modulation matrix:** a connection from a source to a destination, by an amount.
+- **Motion (motion recording):** knob movements recorded into a pattern.
+- **Oscillator (OSC):** the tone generator.
+- **Note priority (PRIO), last-note priority, note memory:** on a mono sound, which held note plays: the most recent
+  (LAST), the lowest (LOW) or the highest (HIGH); let go of it and the next held one plays again.
+- **Polyphony, POLY, MONO, LEG (legato), UNI (unison):** how many voices play, and how notes take them.
+- **Legato, retrigger:** legato, a new note changes only the pitch, the envelope goes on (LEG); retrigger, each new
+  note starts the envelope's attack again (MONO).
+- **Resonance (RES):** a peak at the filter's cutoff.
+- **S&H (sample and hold):** a random value held for each step.
+- **Slew:** a glide on a modulation's output that rounds off its jumps.
+- **Spread (SPRD), width:** voices placed across the stereo.
+- **Sync (tempo sync):** an LFO's cycle locked to a note length at the tempo: 4/1 (four bars) to 1/64; dotted (.)
+  one and a half times as long, triplet (T) two thirds.
+- **Zipper noise:** the steps heard when a value jumps (a knob's detent, a 7-bit CC); the FM-1 glides its filters'
+  cutoffs, resonance and pan over a few milliseconds so a sweep is smooth.
+- **Unison (UNI):** several voices a note, detuned and spread.
+- **Wave, waveform:** the shape of an oscillator's or an LFO's cycle.

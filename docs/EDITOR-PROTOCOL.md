@@ -5,11 +5,18 @@ companion services: SysEx in the update's framing. Those services are documented
 [base/docs/COMPANION.md](../base/docs/COMPANION.md), and their client is
 [base/tools/fm1_companion.py](../base/tools/fm1_companion.py). This page is what nullwave puts in them.
 
-The capability query (`0x60`) carries the tags `editor=nullwave/3` and
-`editor_cmds=70:2,71:2,72:1,73:1,74:1,75:1,76:1`. The first is the protocol's version (3: the views 0x70..0x73 below,
-with the follow 0x74..0x76). The second lists the editor's commands, each with the highest version it speaks. An editor
-checks them first. The protocol's number goes up only when something below changes in a way an older editor would
-misread; a command's number goes up when its layout changes in the middle (a field added at the end keeps it).
+The capability query (`0x60`) carries the tags `editor=nullwave/3`, `editor_mod=4` and
+`editor_cmds=70:2,71:2,72:1,73:1,74:1,75:1,76:1,77:1`. An editor checks them first.
+
+- `editor=nullwave/N` is the protocol's version (3: the views 0x70..0x73, with the follow 0x74..0x76). It goes up only
+  when something below changes in a way an older editor would misread.
+- `editor_mod=M` is the modulation's level: no tag or 1, four slots and one LFO; 2, LFO 2, eight slots with VIA, the
+  new sources and targets, the envelopes' curves (below, in 0x62); 3, motion too (0x71 op 3 and 4: a bar's locks,
+  recorded knob moves among them); 4, the sound's own pitch (OCT, SEMI, FINE) and the voices' DTUNE and SPRD in 0x62. Its additions are new parameter
+  ids only: an editor that does not know them lists them as it finds them and misreads nothing, so they keep
+  `editor=nullwave/3`, and an editor of version 3 works with this firmware in full.
+- `editor_cmds` lists the editor's commands, each with the highest version it speaks. A command's number goes up when
+  its layout changes in the middle (a field added at the end keeps it).
 
 ## What a sound is made of
 
@@ -17,7 +24,8 @@ Each of the six channels has:
 
 - a **sound**: its engine, the engine's eight values (EDIT 1 and EDIT 2), the volume's envelope, the channel's filter,
   the LFO and the sends;
-- its **modulation**: ENV 2 (a second envelope) and four mod slots;
+- its **modulation**: ENV 2 (a second envelope), LFO 2, eight mod slots, both LFOs' extras and the envelopes'
+  curves;
 - for FM6, its own six-operator patch.
 
 ### Oscillator types, by engine
@@ -51,21 +59,91 @@ down). It plays four voices at most: seven oscillators a voice cost about one an
 | 0 OFF | | 0 OFF | |
 | 1 ENV | the volume's envelope | 1 CUT | the engine's cutoff |
 | 2 ENV2 | ENV 2 | 2 PIT | the pitch (63: two octaves) |
-| 3 LFO | the channel's LFO | 3 SHP | the engine's shape (PWM, the sync sweep, SUPER's morph) |
+| 3 LFO | LFO 1 | 3 SHP | the engine's shape (PWM, the sync sweep, SUPER's morph) |
 | 4 VEL | the note's velocity | 4 AMP | the level |
 | 5 PRS | the key's pressure | 5 PAN | the pan |
-| 6 RND | a random value each note | 6 LFO | the LFO's depth |
+| 6 RND | a random value each note | 6 LFO | LFO 1's depth |
+| 7 LFO2 | LFO 2 | 7 LFO2 | LFO 2's depth |
+| 8 MW | the mod wheel (CC 1) | 8 L1RT | LFO 1's rate (63: +4 octaves) |
+| 9 KEY | the note, C4 (60) the middle, ±64 semitones full scale | 9 L2RT | LFO 2's rate |
+| | | 10 FINE | the pitch, finely (63: a semitone) |
+| | | 11 RES | the channel's resonance |
+| | | 12 DRIVE | its drive (DST) |
+| | | 13 DLY | its delay send |
+| | | 14 REV | its reverb send |
+| | | 15 GLD | its glide |
+| | | 16..23 E1..E8 | the engine's own values (EDIT 1, then EDIT 2), each over its own range |
 
-Each slot has a source, a target and an amount (−64..63). It adds source × amount to its target, on top of the fixed
-routes the sound already has (ENV DEST: FLT, PIT, SHP; LFO DEST: PIT, FLT, SHP, AMP).
+Each slot has a source, a target, an amount (−64..63) and a **VIA**: 0 OFF, 1 VEL, 2 PRS, 3 MW. It adds source ×
+amount (× the velocity, the pressure or the wheel, 0..1, with a VIA) to its target, on top of the fixed routes the sound
+already has (ENV DEST: FLT, PIT, SHP; LFO DEST: PIT, FLT, SHP, AMP). CUT, PIT, SHP, AMP and FINE are summed for each
+note. PAN, LFO, LFO2, L1RT, L2RT and RES .. E8 are the channel's: they follow the newest note's sum, a block (0.7 ms)
+behind.
 
-**Why four fixed slots rather than a knob per target.** A slot costs three bytes and one multiply-add a voice a block,
-with nothing done for an empty slot. Four slots are 12 bytes a channel, and any source can reach any target. A knob per
-pair would be 42 knobs for the same reach. Most of them would stay at zero, in RAM, in every song and every preset. The
-FM-1 shows a slot as one page of three knobs (LFO → MOD 1..4), and an editor shows a small matrix.
+**How far a slot moves its target.** A source's full swing is 1 (ENV, ENV2, VEL, PRS, MW: 0..1; LFO, LFO2, RND: −1..1;
+KEY: −1..1 over ±64 semitones from C4). Slots on one target add up, then the sum is held to the target's range. With
+the source at full and AMT at 63 (half that at 32, the other way at −64):
 
-The LFO's waves are SIN, TRI, SAW, SQR, S&H and RND (a smooth random). Its rate is free (RATE) or follows the tempo
-(SYNC: 4 bars to 1/32).
+| Target | At AMT 63, the source full |
+|---|---|
+| CUT, SHP | +63 of the 0..127 value: half its range |
+| PIT | +2 octaves; FINE +1 semitone |
+| AMP | ×2 (+6 dB); at −64, silence |
+| PAN | from the middle to one side |
+| LFO, LFO2 | the LFO's output ×2 (the depth goes 1 → 2; at −64, 1 → 0). Neither LFO has a DEPTH value: its output is −1..1 (0..1 UNI), and each slot's AMT is that route's depth. A slot on LFO2 with a negative AMT and VIA MW, say, holds LFO 2 back until the wheel comes up |
+| L1RT, L2RT | the LFO's rate ×16 (+4 octaves); at −64, ÷16 |
+| RES, DRIVE, DLY, REV, GLD | +127: the whole 0..127 range |
+| E1..E8 | the engine value's whole range (its max − min, from its own description: the selected engine's), held to it. A value the engine does not use (min = max) does not move |
+
+**The rates and times** (0..127 the parameter's value v):
+
+| | |
+|---|---|
+| RATE, NORM (LFO 1's RANGE 0) | 0.05 × 2^(v / 14) Hz: 0.05 Hz at 0, 0.2 Hz at 28, 1.0 Hz at 61, 26.9 Hz at 127 |
+| RATE, WIDE (LFO 1's RANGE 1, LFO 2 always) | 0.01 × 2^(v / 8.92) Hz: 0.01 Hz at 0, 0.22 Hz at 40, 1.0 Hz at 59, 193 Hz at 127 |
+| SYNC (not OFF) | the note length at the song's tempo; RATE is set aside |
+| DELAY, FADE | 0: none; else (1 + 4000 × (v / 127)³) ms: 1 ms at 1, 0.5 s at 64, 4.0 s at 127 |
+| SLEW | 0: none; else a one-pole glide, time constant 0.73 ms × (1 + 0.03 v²): 23 ms at 32, 0.35 s at 127 (most of the way in three of those) |
+
+The LFOs are worked out once a block (32 samples, 0.73 ms): near the top of WIDE a cycle is a few steps, a fast
+modulator rather than a clean audio-rate one.
+
+**Why fixed slots rather than a knob per target.** A slot costs a few bytes and one multiply-add a voice a block, with
+nothing done for an empty slot. Eight slots are 32 bytes a channel, and any source can reach any target. A knob per pair
+would be 240 knobs for the same reach. Most of them would stay at zero, in RAM, in every song and every preset. The FM-1
+shows a slot as one page of four knobs (LFO → MOD 1..8), and an editor shows a small matrix: ten sources down, the
+targets across, each cell a slot.
+
+**The LFOs.** Each channel has two. LFO 1 is the sound's (RATE, WAVE, PHASE, FADE, SYNC, RETRIG, POLARITY, LFO DEST) with
+VOICE, DELAY, SLEW and RANGE beside it; LFO 2 has the same, but reaches its targets only through the slots.
+
+- WAVE: 0 SINE, 1 TRI, 2 SAW, 3 SQUARE, 4 S&H (sample and hold), 5 S&G (sample and glide: a smooth random),
+  6 SAW DN (falling ramp), 7 DRIFT (a slow random walk).
+- SYNC: 0 OFF (RATE), 1 4/1, 2 2/1, 3 1/1, 4 1/2, 5 1/4, 6 1/8, 7 1/8T, 8 1/16, 9 1/16T, 10 1/32, 11 1/2.,
+  12 1/4., 13 1/8., 14 1/16., 15 1/2T, 16 1/4T, 17 1/32T, and from 0.1.4-dev9 18 4/1., 19 4/1T, 20 2/1., 21 2/1T,
+  22 1/1., 23 1/1T, 24 1/32., 25 1/64, 26 1/64., 27 1/64T (. dotted, T triplet; 4/1, 2/1, 1/1 were labelled 4BAR,
+  2BAR, 1BAR before): a cycle of that note length at the song's tempo. The values keep their numbers; the FM-1's knob
+  goes through them slow to fast (4/1., 4/1, 4/1T, 2/1. … 1/64T). An older firmware reads 18..27 as out of range.
+- RETRIG (was TRIG): 0 RETRIG (from PHASE at each note), 1 FREE, 2 ONESHOT (one cycle from the note, then held at its
+  end).
+- POLARITY: 0 BI (up and down), 1 UNI (only upwards).
+- VOICE: 0 MONO (one LFO for the channel), 1 POLY (one a note, each started by its note).
+- The labels are display names; the values and ids are unchanged (0.1.4-dev8 renamed them to the usual synth terms:
+  SIN/SQR/RND/SAW− became SINE/SQUARE/S&G/SAW DN, NOTE/ONCE RETRIG/ONESHOT, BOTH/UP BI/UNI, ALL/EACH MONO/POLY, SMOOTH
+  SLEW, PHS PHASE, LFO DEST's FLT CUT, GLD GLIDE, DTUNE DETUNE): an editor that keys on the value reads them the same.
+  The values' text 0x62 gives for RATE (Hz, or SYNC), FADE and DELAY (ms or s, OFF), SLEW (its glide's time) and
+  PHASE (degrees) is in those units; their numbers are 0..127 as before.
+- On the FM-1, LFO 1 and LFO 2 each open on PRESET, RATE, DEPTH and DEST. PRESET is not a parameter: it writes the
+  ordinary ones (WAVE, SYNC, RETRIG, POLARITY, SLEW, VOICE, the rate and a route: LFO DEST for LFO 1's pitch, cutoff and
+  shape, a MOD slot for amp, pan and LFO 2), and reads CUSTOM when they match no preset. DEPTH and DEST show that
+  route. An editor sees only the parameters it already knows.
+- DELAY: the time the LFO stays still after the note (MONO: after a phrase's first note); then FADE brings it in.
+- SLEW (was SMOOTH): a glide on the output.
+- RANGE (LFO 1): 0 NORM (the sound's as before), 1 WIDE. LFO 2 is always WIDE. The curves are above.
+
+**The envelopes' curves.** CURVE (ENV's, on the ENV DEST page) and ENV 2's CURVE, −64..63: the attack's shape (0
+straight, up a slow start, down a fast one); ENV 2's bends its whole output. ENV 2's LOOP (0 OFF, 1 ON) runs its attack
+and decay round while the note is held.
 
 ## Parameters (0x62)
 
@@ -76,19 +154,57 @@ what an editor builds its panels from:
 |---|---|---|
 | osc | 0 | the engine's EDIT 1 and EDIT 2 (EDIT 2 is in `filter` when it is the engine's filter: ANALOG, SUPER), VCE, GLD, ENGINE, WAVEFORM, SHAPE NOW |
 | filter | 1 | FILTER, CUT, RES, FILT, TYPE |
-| env | 2 | ATK, DEC, SUS, REL; FLT, PIT, SHP (ENV DEST); ENV 2's ATK, DEC, SUS, REL |
-| lfo | 3 | RATE, WAVE, PHS, FADE, SYNC, TRIG, POL; PIT, FLT, SHP, AMP (LFO DEST) |
+| env | 2 | ATK, DEC, SUS, REL; FLT, PIT, SHP (ENV DEST); ENV 2's ATK, DEC, SUS, REL; CURVE, E2 CURVE, E2 LOOP |
+| lfo | 3 | LFO 1: RATE, WAVE, PHASE, FADE, SYNC, RETRIG, POLARITY; PIT, CUT, SHP, AMP (LFO DEST); VOICE, DELAY, SLEW, RANGE |
 | fx | 4 | DST, CHO, DLY, REV, PAN |
-| mod | 5 | each slot's SRC, DEST, AMT |
+| mod | 5 | slots 1..4: SRC, DEST, AMT; slots 5..8: M5 SRC .. M8 AMT; each slot's VIA, M1 VIA .. M8 VIA |
 | key | 6 | the FM-1's own: ROOT, SCALE, KEYS, CHORD, TRANS, OCTAVE |
 | midi | 7 | the FM-1's own: MIDI CH 1..6, MIDI IN, MIDI OUT |
 | clock | 8 | the FM-1's own: CLOCK, CLOCK OUT, SCENE LAUNCH |
+| diag | 9 | read only: the diagnostics (STALLS .. FLASH MAX, IRQ STACK, MAIN STACK) |
+| lfo2 | 10 | LFO 2: L2 RATE, L2 WAVE, L2 PHASE, L2 FADE, L2 SYNC, L2 RETRIG, L2 POLARITY, L2 VOICE, L2 DELAY, L2 SLEW |
+
+A group's index is kept, new groups go at the end. A parameter's name is its knob's label on the FM-1, so names repeat
+across groups where the FM-1's page tells them apart (ENV's ATK and ENV 2's, MOD 1..4's SRC, DEST, AMT, as before).
+The ones `editor_mod=2` added are named apart (L2 …, M5 SRC .., M1 VIA .., E2 CURVE, E2 LOOP); an editor keys
+everything on the id all the same.
 
 The parameters of groups 0..5 are the **selected channel's**. Their names, ranges and labels follow its engine, so an editor reads the
 list again after it changes the engine (parameter 1000) or the channel.
 
-Ids are synth.h's `SP_*` numbers, kept from one release to the next, with new ones added at the end. A few have ids of
-their own:
+Ids are synth.h's `SP_*` numbers, kept from one release to the next, with new ones added at the end. That is why a
+slot's ids are not side by side: VIA came after all the slots, so each slot n is:
+
+| Slot | SRC | DEST | AMT | VIA |
+|---|---|---|---|---|
+| 1..4 | 81 + 3(n − 1) | 82 + 3(n − 1) | 83 + 3(n − 1) | 104 + n |
+| 5..8 | 93 + 3(n − 5) | 94 + 3(n − 5) | 95 + 3(n − 5) | 104 + n |
+
+and `editor_mod=2` added:
+
+| Ids | |
+|---|---|
+| 93..104 | MOD 5..8: SRC, DEST, AMT each (after MOD 1..4's 81..92) |
+| 105..112 | MOD 1..8's VIA |
+| 113..122 | LFO 2: RATE, WAVE, PHASE, FADE, SYNC, RETRIG, POLARITY, VOICE, DELAY, SLEW |
+| 123..126 | LFO 1's VOICE, DELAY, SLEW, RANGE |
+| 127..129 | ENV's CURVE, ENV 2's CURVE, ENV 2's LOOP |
+
+and `editor_mod=4`:
+
+| Ids | |
+|---|---|
+| 130..132 | OCT (−3..3), SEMI (−12..12, `st`), FINE (−50..50, `ct`): the sound's own pitch, group osc |
+| 49, 50 | DTUNE (UNI's detune: 0..127, up to ±50 cents, its square) and SPRD (the voices' stereo spread, 0..127): ids the sound always had, now in the list, group osc |
+
+and from 0.1.4-dev14 (still `editor_mod=4`: a new id only):
+
+| Ids | |
+|---|---|
+| 133 | TRIM (−36..120, half dB: −18..+60 dB; text in dB, `+12.5DB`), group fx: the sound's level trim. Every factory sound has its own (matched by loudness, ITU-R BS.1770, to about −19 LUFS at MASTER half way); a preset file that sets it keeps it, so a pack's sound plays as loud as the factory ones (the soundbank's packs carry it since 1.2.0); one that does not gets the engine's first sound's, as before. Kept with the sound in a song and a user slot |
+
+A set past a parameter's range is held to it (the answer gives the value taken). An editor that finds none of these
+(an older firmware, no `editor_mod` tag) shows four slots and one LFO. A few have ids of their own:
 
 | Id | Name | |
 |---|---|---|
@@ -117,6 +233,14 @@ each is kept as the FM-1 keeps it (the song's key with the song, the rest with t
 | 0xF020 | CLOCK | clock | 0..3 | the clock source: INT, USB, TRS, BLE (BLE in a build with Bluetooth: max 2 without) |
 | 0xF021 | CLOCK OUT | clock | 0..1 | OFF, ON: MIDI clock out while the clock is INT |
 | 0xF022 | SCENE LAUNCH | clock | 0..2 | when a launched scene starts: BAR, LOOP, NOW |
+| 0xF030..0xF036 | STALLS, STALL MAX (us), FLASH STALLS, RENDER PEAK (per mille of a block), LATE BLOCKS, FLASH WRITES, FLASH MAX (ms) | diag | read only | the diagnostics SETTINGS → SYSTEM 2 shows (STALL, PEAK), since they were last reset there |
+| 0xF037, 0xF038 | IRQ STACK, MAIN STACK (B) | diag | read only | each stack's deepest use since the FM-1 started (of 7936 and 24320 bytes; −1 not measured), SETTINGS → SYSTEM 3 |
+| 0xF03B..0xF054 | T ANALOG .. T SUPER, T FILTER, T POST, T CHANNELS, T MASTER, T SYNTH, T PEAK, CPU, T EVENTS, MAX EVENTS, MAX CHANNELS, MAX MASTER, MAX OUTSIDE (%/10) | diag | read only | from 0.1.4-dev18: the render's profile on the FM-1, each part's time over the last second (each engine's voices, the channels' filters, their post, the channels, the master, the whole render), its slowest block, and the most a block spent in each part (tools/fm1probe) |
+| 0xF055..0xF058 | BENCH (0 none, 1 running, 2 PASS, 3 FAIL), BENCH PEAK (%/10), BENCH LATE, BENCH SECONDS | diag | read only | from 0.1.4-dev24: the benchmark SETTINGS → SYSTEM 3 BENCH runs |
+| 0xF059..0xF062 | T FX LINES, T CHORUS, T PUNCH, T OUTPUT, T CH SETUP, T CH VOICES, T SU TRACK, T SU SLOTS, T SU LFOPAR, T SU LFOS (%/10) | diag | read only | from 0.1.4-dev31: the master's stages over the last second: the delay and the reverb, the chorus (and TEXTURE), DUST + the punch-ins + the DJ filter, the output (MASTER, DC blocker, LOWCUT, the limiter and its measures, the knee); from 0.1.4-dev33 the channels' set-up (their LFOs, slots, glides) and their voices' loop (each voice's control and its engine), and the set-up's parts (the track and the engine's block, the slots, the LFOs' parameters, the MONO LFOs and their routes) |
+| 0xF063, 0xF064 | T WAIT, T MAX WAIT (%/10) | diag | read only | from 0.1.4-dev41: the first core waiting on the second for its share of the channels, over the last second and the most in one render |
+| 0xF065..0xF078 | W ANALOG .. W SUPER (%/10), W VOICES, W FADING, W CHANNELS, W MASTER (%/10), W NOTES, W CORE CH (%/10) | diag | read only | from 0.1.4-dev42: the slowest render of the last second, part by part: each engine's time in it (both cores, per mille of the render's own time), the voices sounding and those fading out at its end, the channels' and the master's time, the notes it started, the most one core spent on channels |
+| 0xF039, 0xF03A | UI DRAW (us), LFO FPS (/s) | diag | read only | from 0.1.4-dev11: a frame's drawing time, averaged over ~16 frames, and the LFO picture's redraws in the last whole second it was on screen, SETTINGS → SYSTEM 3 |
 
 The ids are kept from one release to the next; new ones are added, never renumbered. A watch (0x62 op 5) reports these
 too, when the FM-1's own knobs change them.
@@ -181,6 +305,39 @@ User slots keep the sound, the FM6 patch, the modulation and the name. The FM-1 
 become capitals, and any character other than a letter, a digit or `- . / + # &` becomes a space. A name with no
 length keeps the engine preset's name.
 
+## Where the modulation is kept
+
+A song (version 6) and a user preset keep the channel's modulation as two records: `synth_mod_t` (20 bytes, since song
+version 5) and `synth_mod2_t` (24 bytes, version 6). Not part of the protocol (an editor reads and writes the values by
+id), but the backups (`song-a` …, `user-presets`) carry them as they are.
+
+`synth_mod_t`: version (1), ENV 2's ATK, DEC, SUS, REL (4), then slots 1..4, three bytes each (SRC, DEST, AMT), then
+3 kept (0).
+
+`synth_mod2_t`:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 12 | slots 5..8: SRC, DEST, AMT (i8) each |
+| 12 | 1 | LFO 2's RATE |
+| 13 | 1 | LFO 2's WAVE (bits 0..2), TRIG (3..4), POL (5), VOICE (6); bit 7 0 |
+| 14 | 5 | LFO 2's PHASE, FADE, SYNC, DELAY, SLEW |
+| 19 | 2 | LFO 1's DELAY, SLEW |
+| 21 | 1 | bit 0 LFO 1's VOICE, bit 1 its RANGE (WIDE), bit 2 ENV 2's LOOP; the rest 0 |
+| 22 | 2 | ENV's CURVE, ENV 2's CURVE (i8, −64..63) |
+
+In both, a slot's SRC byte carries its VIA in its high four bits (0 OFF, so a slot from before VIA reads OFF).
+
+- **The song, version 6:** the fixed part ends with the six channels' `synth_mod2_t` (144 bytes), after the sounds'
+  names, before the patterns. A version 5 song is the same less those 144 bytes; it loads with LFO 2 at its default
+  (RATE 40, its slots empty, so it reaches nothing), the extras off and the curves 0: the sound as it was.
+- **A user preset** (256 bytes): magic `NWUP` (4), the sound (96), the FM6 patch (96), `synth_mod_t` (20), the name
+  (16), `synth_mod2_t` (24, from offset 232). A preset saved before it has those bytes erased (0xFF) and loads with
+  the default.
+- **Checked as loaded:** a record with a value outside its range (a source, target or VIA past the last, an amount
+  past −64..63, a curve past −64..63, SYNC past 17, TRIG 3, a bit that should be 0) is not used: the channel gets the
+  default record instead, never the bytes.
+
 ## The preset library: JSON
 
 A preset kept in the library, or exported and imported by the editor, is a JSON file in `presets/<ENGINE>/`, one per
@@ -205,12 +362,14 @@ sound:
 - **tags:** free words, for the editor's and the site's lists. The FM-1 never sees them.
 - **params:** the values, each keyed by its parameter id as a string (the ids of the table above). ENV 2's values are
   here too.
-- **mods:** the mod slots in order, up to four, each with `src` and `dst` by name (the tables above) and `amt`
-  (−64..63). A slot left out is off.
+- **mods:** the mod slots in order, up to eight, each with `src` and `dst` by name (the tables above), `amt`
+  (−64..63) and, if not OFF, `via` (`VEL`, `PRS`, `MW`). A slot left out is off. An editor of `editor_mod` 1 reads the
+  first four and their names it knows.
 - **fm6:** FM6's 96-byte patch in base64, or no key at all.
 
 Readers skip ids and keys they don't know. To send a JSON preset, the editor turns it into the device format above:
-the engine by its index, each param as an id/value pair, then each mod as the ids of slot n's SRC, DEST and AMT.
+the engine by its index, each param as an id/value pair, then each mod as the ids of slot n's SRC, DEST, AMT and
+VIA. LFO 2's values and the curves are params like the others.
 
 ## The firmware's path
 
@@ -287,6 +446,32 @@ The editor answers with a 0x74 FOCUS (for that channel, or its own). Not answere
 
 Tests: tests/editor_test.py (FOCUS, knobs, NAV, refusals, clearing, HOME) and app/tests/editor.txt (SETTINGS → EDITOR,
 HELLO-FOCUS, FOCUS as SysEx, NAV EXIT).
+
+## Fine values (0x77)
+
+From 0.1.4-dev9 the continuous values the FM-1 plays most finely (synth.c `FINE_ID`) take tenths of a step: CUT (16),
+RES (17), the engine's own cutoff (ANALOG and SUPER E4, TRIO E5, NOISE E2), LFO 1's RATE (32), PIT, CUT and SHP (39,
+40, 41), ATK, DEC, REL (0, 11, 1), DTUNE (49), FINE (132), LFO 2's RATE (113), MOD 7 and MOD 8's AMT (101, 104) and
+ENV 2's ATK, DEC, REL (77, 78, 80). The FM-1's knobs move them a tenth a detent with OCT− held (FINE). The sound keeps
+the tenths in bytes it had spare (sound_t ext[8..12] and rsv[2]; synth_mod_t rsv), so a song, a scene, a user preset
+and the preset file (0x61) carry them as they are, and a sound from before has none: its values are exactly what they
+were.
+
+0x62 is unchanged: it reads and sets the whole value (a set gives it no tenths; a read gives the whole part, 87.3 reads
+87). An editor that wants the tenths uses **0x77 FINE**, same framing as the views, on the selected channel:
+
+| Offset | Size | Request |
+|---|---|---|
+| 0 | 1 | version: 1 |
+| 1 | 1 | op: 1 GET, 2 SET |
+| 2 | 1 | N, 0..32 |
+| 3 | 2 × N (GET) or 6 × N (SET) | each id (u16, 0x62's), and for SET its value in tenths (i32: 873 is 87.3) |
+
+The answer: the version, a status (0 OK, 1 not a request this firmware reads: nothing changes), the op, N, then for
+each id: the id (u16), whether it has tenths (u8: 1 yes; 0, its value is whole steps only and a SET is rounded to
+one), and its value in tenths now (i32), after a SET the value taken (held to its range: 99999 for CUT gives 1270).
+Units, as the FM-1 shows them: CUT 30 Hz × 533^(v/127), the times 1 + 4000 (v/127)³ ms, RATE as in the table above,
+DTUNE ±cents v² × 50 / 127², FINE cents, the depths and amounts in % of 63.
 
 ## The editor's views (0x70..0x73)
 
@@ -383,6 +568,22 @@ FILL, 32 DRONE: on till the transport stops). Parameter locks are not notes: a w
 | 0x82 push | — | channel, bar, step: each time the playhead moves a step |
 
 A write is refused busy (2) while that channel records; out of range (3) for a bar past the pattern or a note past it.
+
+**Locks and motion (op 3, 4; `editor_mod=3`).** A pattern's parameter locks are events like its notes, out of STEPS'
+note list. Motion is the knob moves recorded while REC plays the channel: locks marked as motion points, which the
+playback glides between, round the loop, instead of holding each for its step. A lock is 4 bytes: its step in the bar
+(at the pattern's DIV), the parameter's id (0x62's, one that can be locked: below SP_X0, not ENV 2, the slots or LFO
+2), the value (i8, as 0x62 has it, held to the parameter's range when it plays) and flags (bit 0 a motion point, bit 1
+its lane off, bit 2 held to the next point rather than glided).
+
+| Op | Request (after version, op) | Answer (after version, status, op) |
+|---|---|---|
+| 3 locks | channel, bar | channel, bar, bars, DIV (or the time, version 2), N, N × 4 |
+| 4 locks written | channel, bar, N, N × 4: the bar's locks replaced (undone with EDIT + OCT−) | as 3: the bar's locks now |
+
+Op 4 is refused out of range (3) for a parameter that cannot be locked, a step past the bar, or a pattern that would
+pass its 128 events (notes and locks together), and busy (2) while that channel records. A pattern moves up to four
+parameters at once; points past that are kept but not played. An editor of an older level never sends these ops.
 
 ### 0x72 SONG + SCENES
 

@@ -108,8 +108,10 @@ static const fm6_patch_t *fm6_patch(uint32_t part, int32_t slot)
 }
 
 /* the operators of a voice */
-typedef struct { uint32_t ph; float env, out1, out2; uint8_t st; } fm6_opst_t;
-static fm6_opst_t fm6_vs[NPART][NVOICE][6];
+typedef struct { uint32_t ph; float env; int32_t out1, out2; uint8_t st; } fm6_opst_t;   /* (out1, out2: phase units) */
+#define FM6_POLY 4u                       /* (FM6's voices a channel: its state for those, not for all six slots)
+                                          * */
+static fm6_opst_t fm6_vs[NPART][FM6_POLY][6];
 static uint8_t fm6_mute[NPART];           /* EDIT held, an OP key held long: that operator silent (bit o) */
 
 static float fm6_amp_t[100], fm6_rate_t[100];   /* (worked out once: no exp2f a block) */
@@ -141,12 +143,15 @@ static void fm6_note_on(track_t *t, voice_t *v)
 }
 static void fm6_note_on_(track_t *t, voice_t *v)
 {
-    uint32_t part = (uint32_t)(t - trk) % NPART, k = (uint32_t)(v - t->v) % NVOICE, o;
+    uint32_t part = (uint32_t)(t - trk) % NPART, k = (uint32_t)(v - t->v) % FM6_POLY, o;
     for (o = 0; o < 6u; o++) {
         fm6_opst_t *s = &fm6_vs[part][k][o];
         s->st = 0;                       /* the attack: from where it is (a retrigger glides) */
-        if (!v->active || v->stage == 0u)
-            s->env = 0.0f, s->ph = 0, s->out1 = s->out2 = 0.0f;
+        if (!v->env)                     /* a new note (synth.c clears v->env unless the voice still sounds; it has
+                                          * already set v->active): every operator from phase 0, so two carriers at one
+                                          * ratio always add the same way (before: a note 0 .. 17 dB quieter than the
+                                          * last, by where their free phases happened to be) */
+            s->env = 0.0f, s->ph = 0, s->out1 = s->out2 = 0;
     }
     v->s[0] = 1;                         /* gate seen */
 }
@@ -155,7 +160,7 @@ static void fm6_note_on_(track_t *t, voice_t *v)
  * have died away after the release */
 static int32_t fm6_amp_hook(track_t *t, voice_t *v, int32_t adsr)
 {
-    uint32_t part = (uint32_t)(t - trk) % NPART, k = (uint32_t)(v - t->v) % NVOICE, o;
+    uint32_t part = (uint32_t)(t - trk) % NPART, k = (uint32_t)(v - t->v) % FM6_POLY, o;
     const fm6_patch_t *pt = fm6_patch(part, clamp(t->p[P_E7], 0, 40));
     int32_t alg = t->p[P_E0] > 0 ? clamp(t->p[P_E0], 1, 32) - 1 : pt->alg % 32u;
     uint32_t car = FM6_ALG[alg].car;
@@ -166,7 +171,8 @@ static int32_t fm6_amp_hook(track_t *t, voice_t *v, int32_t adsr)
             sum += fm6_vs[part][k][o].env * fm6_amp(pt->op[o].level);
     v->active = 1;
     v->env = 1 << 24;                    /* (keeps the host's envelope from ending it) */
-    if (!v->gate && sum < 0.004f * fm6_amp(99)) {   /* (let go and ~-48 dB: the voice is free, its work stops) */
+    if (!v->gate && sum < 0.01f * fm6_amp(99)) {   /* (let go and ~-40 dB: the voice is free, its work stops; a
+                                          * loop's overlapping tails were several voices' work) */
         v->active = 0;
         v->stage = 0;
         return 0;
@@ -178,59 +184,98 @@ static int32_t fm6_amp_hook(track_t *t, voice_t *v, int32_t adsr)
  * way) on a RAM copy of the sine table, and calls nothing; everything it needs worked out once a block */
 typedef struct {
     uint32_t inc[6];
-    float e[6], de[6], fbk;
+    int32_t g[6], dg[6], fbq;            /* (each operator's level in phase units a sine step, Q8, and its ramp a
+                                          * sample; the feedback, Q15) */
     uint8_t mi[6][6], nm[6], act[6], fbo, car;
 } fm6_blk_t;
-static int16_t fm6_sine[1025];
+#include "fm6_sin.h"
 static void fm6_tables(void);
+static int16_t fm6_sin[4096];             /* (the table's RAM copy: the operators' reads, at random phases, from the
+                                          * SRAM, not through the flash's data cache, which the rest of the render shares) */
 static void fm6_sine_init(void)
 {
     uint32_t i;
     fm6_tables();
-    for (i = 0; i < 1025u; i++)
-        fm6_sine[i] = SINE[i];
+    for (i = 0; i < 4096u; i++)
+        fm6_sin[i] = FM6_SIN4K[i];
     fm6_sine_ready = 1;
 }
-static PLAT_RAM_CODE void fm6_ops(fm6_blk_t *bk, fm6_opst_t *s, float *out, uint32_t n)
+/* the operators, sample by sample: FM6's whole cost (measured on the FM-1: ~88 cycles an operator a sample before).
+ * Each sounding operator, OP6 first, as a short record: its phase step, its level a ramp (Q8 of what a sine step
+ * gives in an eighth of phase units, 32 bits throughout), who modulates it (up to five, as indices into the outputs
+ * of the ones before), and whether it is heard; the sine read from a 4096-point table without interpolation (as the
+ * classic FM chips: 12 bits of phase). Within ~-60 dB of the interpolated form it replaced (tests: fm6 renders) */
+typedef struct { uint32_t ph, inc; int32_t g, dg, out1, out2; uint8_t o, nm, car, fb, mi[5]; } fm6_op_t2;   /* (the
+                                          * operator's state copied in for the block, out after it: no indexing a sample) */
+static void fm6_ops(fm6_blk_t *bk, fm6_opst_t *s, float *out, uint32_t n)
 {
-    uint32_t i, o, j;
-    for (i = 0; i < n; i++) {
-        float sum = 0.0f, opout[6];
-        for (o = 6u; o-- > 0;) {         /* OP6 first: the modulators come before what they modulate */
-            float mod = 0.0f, y;
-            uint32_t ph, x;
-            int32_t a, b;
-            s[o].ph += bk->inc[o];
-            if (!bk->act[o]) {
-                opout[o] = 0.0f;
-                continue;
+    int32_t yb[6][CTL];                  /* (each operator's block of output, an eighth of phase units; on the
+                                          * stack: the render's interrupt stack has room, the RAM does not) */
+    int32_t acc[CTL], mod[CTL], fbq = bk->fbq;
+    uint32_t i, o, j, q, na = 0;
+    uint8_t ord[6];
+    if (n > CTL)
+        n = CTL;
+    for (o = 6u; o-- > 0;)               /* the operators that sound, OP6 first (the modulators before what they
+                                          * modulate); a silent one only keeps its phase going, a block at once */
+        if (bk->act[o])
+            ord[na++] = (uint8_t)o;
+        else
+            s[o].ph += bk->inc[o] * n;
+    for (i = 0; i < n; i++)
+        acc[i] = 0;
+    for (q = 0; q < na; q++) {           /* an operator a block at a time: its modulators' blocks summed, then its own
+                                          * (a tight loop each: on the FM-1 ~3x quicker than every operator every
+                                          * sample; the same sums, in the same order) */
+        uint32_t ph = s[o = ord[q]].ph, inc = bk->inc[o];
+        int32_t g = bk->g[o], dg = bk->dg[o], *y = yb[o];
+        uint32_t nm = bk->nm[o];
+        for (i = 0; i < n; i++)
+            mod[i] = 0;
+        for (j = 0; j < nm; j++)
+            if (bk->act[bk->mi[o][j]]) { /* (a silent modulator adds nothing: its block is an old one) */
+                const int32_t *src = yb[bk->mi[o][j]];
+                for (i = 0; i < n; i++)
+                    mod[i] += src[i];
             }
-            for (j = 0; j < bk->nm[o]; j++)
-                mod += opout[bk->mi[o][j]];
-            if (o == bk->fbo)
-                mod += (s[o].out1 + s[o].out2) * bk->fbk;
-            mod *= 683565275.0f;         /* 2^32 / (2 pi); held inside the int32 range (no wrap, on any FPU) */
-            mod = mod > 2.1e9f ? 2.1e9f : mod < -2.1e9f ? -2.1e9f : mod;
-            ph = s[o].ph + (uint32_t)(int32_t)mod;
-            x = ph >> 22;                /* the sine, from the table between two points */
-            a = fm6_sine[x];
-            b = fm6_sine[x + 1u];
-            y = (float)(a + (((b - a) * (int32_t)((ph >> 7) & 0x7FFFu)) >> 15)) * bk->e[o];
-            bk->e[o] += bk->de[o];
-            s[o].out2 = s[o].out1;
-            s[o].out1 = y;
-            opout[o] = y;
-            if (bk->car >> o & 1u)
-                sum += y;
+        if (o == bk->fbo) {              /* (the feedback: the operator's own last two, sample by sample) */
+            int32_t o1 = s[o].out1, o2 = s[o].out2;
+            for (i = 0; i < n; i++) {
+                int32_t md = mod[i] + (((((o1 >> 1) + (o2 >> 1)) >> 11) * fbq) >> 3), v;   /* (32 bits: no 64-bit
+                                          * multiply beside the table's loads, docs/CPU.md) */
+                md = md > 262500000 ? 262500000 : md < -262500000 ? -262500000 : md;
+                ph += inc;
+                v = (int32_t)fm6_sin[(ph + ((uint32_t)md << 3)) >> 20] * (g >> 8) >> 3;
+                g += dg;
+                o2 = o1;
+                o1 = v;
+                y[i] = v;
+            }
+            s[o].out1 = o1, s[o].out2 = o2;
+        } else {
+            for (i = 0; i < n; i++) {
+                int32_t md = mod[i];
+                md = md > 262500000 ? 262500000 : md < -262500000 ? -262500000 : md;   /* (+-2.1e9 phase units) */
+                ph += inc;
+                y[i] = (int32_t)fm6_sin[(ph + ((uint32_t)md << 3)) >> 20] * (g >> 8) >> 3;
+                g += dg;
+            }
+            if (n >= 2u)
+                s[o].out1 = y[n - 1u], s[o].out2 = y[n - 2u];
         }
-        out[i] = sum;
+        s[o].ph = ph;
+        bk->g[o] = g;
+        if (bk->car >> o & 1u)
+            for (i = 0; i < n; i++)
+                acc[i] += y[i];
     }
+    for (i = 0; i < n; i++)
+        out[i] = (float)acc[i];
 }
 
-static void (*volatile const fm6_ops_far)(fm6_blk_t *, fm6_opst_t *, float *, uint32_t) = fm6_ops;
 static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    uint32_t part = (uint32_t)(t - trk) % NPART, k = (uint32_t)(v - t->v) % NVOICE, i, o;
+    uint32_t part = (uint32_t)(t - trk) % NPART, k = (uint32_t)(v - t->v) % FM6_POLY, i, o;
     const fm6_patch_t *pt = fm6_patch(part, clamp(t->p[P_E7], 0, 40));
     int32_t alg = t->p[P_E0] > 0 ? clamp(t->p[P_E0], 1, 32) - 1 : pt->alg % 32u;
     const fm6_alg_t *al = &FM6_ALG[alg];
@@ -295,21 +340,25 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         float buf[CTL];
         bk.fbo = (uint8_t)(al->fb ? al->fb - 1u : 6u);
         bk.car = al->car;
-        bk.fbk = 0.5f * fb;
+        bk.fbq = (int32_t)(0.5f * fb * 32768.0f + 0.5f);
         for (o = 0; o < 6u; o++) {
             uint32_t j;
             bk.nm[o] = 0;
             for (j = o + 1u; j < 6u; j++)    /* (a modulator is always a higher operator: computed first) */
                 if (al->mod[o] >> j & 1u)
                     bk.mi[o][bk.nm[o]++] = (uint8_t)j;
-            bk.e[o] = dl[o] * lvl[o] * (1.0f / 32768.0f);
-            bk.de[o] = (s[o].env - dl[o]) * lvl[o] * (1.0f / 32768.0f) / (float)n;
+            {                            /* (the level a sine step in phase units, Q8: 2^32 / 2 pi / 32768 x 256) */
+                float g0 = fm_clampf(dl[o] * lvl[o], 0.0f, 3.0f) * 5340354.0f;
+                float g1 = fm_clampf(s[o].env * lvl[o], 0.0f, 3.0f) * 5340354.0f;
+                bk.g[o] = (int32_t)g0;
+                bk.dg[o] = (int32_t)((g1 - g0) / (float)n);
+            }
             bk.inc[o] = inc[o];
             bk.act[o] = lvl[o] > 0.0f && (dl[o] > 0.0f || s[o].env > 0.0f) && !(fm6_mute[part] >> o & 1u);
         }
-        fm6_ops_far(&bk, s, buf, n > CTL ? CTL : n);   /* (through a pointer: RAM is out of a direct call's reach) */
+        fm6_ops(&bk, s, buf, n > CTL ? CTL : n);
         for (i = 0; i < n && i < CTL; i++) {
-            f = buf[i] * 14000.0f;
+            f = buf[i] * (14000.0f * 8.0f / 683565275.0f);   /* (eighths of phase units back to the voice's level) */
             out[i] += voice_amp((int32_t)fm_clampf(f, -32767.0f, 32767.0f), m, i);
         }
     }
@@ -341,7 +390,7 @@ static const engine_t ENG_FM6 = {
     .presets = FM6_PRESETS,
     .npresets = NELEM(FM6_PRESETS),
     .knob = {P_E2, P_E3, P_E5, P_E7},
-    .poly = 4,                           /* (the heaviest engine: four voices, the oldest taken by a fifth) */
+    .poly = FM6_POLY,                    /* (the heaviest engine: four voices, the oldest taken by a fifth: a 7th chord whole) */
     .note_on = fm6_note_on,
     .render = fm6_render,
     .amp = fm6_amp_hook,

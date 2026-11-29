@@ -44,19 +44,18 @@ turn K2 -25
 turn K3 20
 wait 30
 shot graph-envdest.png
-# LFO: a cycle, its phase and fade; the dot moving while a note holds
-press OCT-
+# LFO: its picture on by default (GRAPHS off or on): its PRESET WOBBLE (the third), two cycles from a note's start with
+# the dot where the LFO is and the cutoff moving under it, while a note holds
 tap LFO
-release OCT-
 wait 30
 expect graph 3
-tap LFO
-tap LFO
-turn K1 30
-tap LFO
-turn K1 20
-turn K2 1
-turn K4 40
+expect page 32
+turn K1 1
+wait 20
+turn K1 1
+wait 20
+turn K1 1
+wait 30
 key 4 down 100
 wait 400
 shot graph-lfo.png

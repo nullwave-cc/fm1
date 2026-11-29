@@ -721,6 +721,7 @@ def unstyle(html):
 
 
 def look(f, site, base, backup, version=""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     html = f.read_text(encoding="utf-8")
     if "</head>" not in html:
         return False
@@ -770,6 +771,9 @@ def look(f, site, base, backup, version=""):
             ins = ('<!--nw:hand--><section class="nw-hand"><div class="wrap"><div class="kicker">By hand</div>'
                    "<h2>When the installer can't reach the FM-1.</h2>" + ins + "</div></section><!--/nw:hand-->")
         html = html[:m.end()] + "\n" + ins + "\n" + html[m.end():]
+    if kind == "manual" and 'id="find-anything"' not in html:   # (the manual made to look things up in:
+        import manual_plus                                         # tools/manual_plus.py)
+        html = manual_plus.manual_plus(html, f)
     if kind in DOCS:
         html = srcsets(docnav(html), f)
     if kind == "installer" and f.parent.name == "installer":   # (the current one; the kept dev ones as they were)

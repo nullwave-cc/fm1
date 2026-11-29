@@ -1,0 +1,172 @@
+# MONO, LEG and UNI keep the notes held (synth.c note_on_ch, note_off_ch): letting go of the note that sounds brings
+# back one still held. PRIO picks which: LAST (last-note priority, the most recent), LOW, HIGH. MONO retriggers the
+# note that comes back (its envelope's attack again, from where it is), LEG goes on legato; GLIDE takes either to it.
+# From the FM-1's keys and from MIDI in alike. Run by tests/run_tests.sh:
+#   app/build/host/nullwave_host app/tests/mono.txt app/build/host
+wait 1800
+# channel 1 (ANALOG): MONO, an attack long enough to see (ATK 60: ~0.4 s)
+expect sethr:14=10 0
+expect sethr:0=600 0
+expect mono 1
+# hold C, press E: E sounds; let go of E with C still down: C again, retriggered (its attack)
+midi 90 3C 64
+wait 800
+expect held_note 60
+expect env_stage 2
+midi 90 40 64
+wait 50
+expect held_note 64
+expect env_stage 1
+wait 800
+midi 80 40 00
+wait 50
+expect held_note 60
+expect env_stage 1
+expect held_n 1
+midi 80 3C 00
+wait 50
+expect held_note -1
+# three notes: C, E, G held; G up: E; E up: C; C up: none
+midi 90 3C 64
+midi 90 40 64
+midi 90 43 64
+wait 50
+expect held_note 67
+midi 80 43 00
+wait 50
+expect held_note 64
+midi 80 40 00
+wait 50
+expect held_note 60
+midi 80 3C 00
+wait 50
+expect held_note -1
+# a held note that is not sounding let go first: nothing changes, then the sounding one: back to the one left
+midi 90 3C 64
+midi 90 40 64
+midi 90 43 64
+wait 50
+midi 80 40 00
+wait 50
+expect held_note 67
+midi 80 43 00
+wait 50
+expect held_note 60
+midi 80 3C 00
+wait 50
+expect held_note -1
+# LEG: the same, legato (no retrigger: the envelope goes on), with GLIDE
+expect sethr:14=20 0
+expect sethr:45=300 0
+midi 90 3C 64
+wait 800
+expect env_stage 2
+midi 90 40 64
+wait 50
+expect held_note 64
+expect env_stage 2
+midi 80 40 00
+wait 50
+expect held_note 60
+expect env_stage 2
+midi 80 3C 00
+wait 50
+expect held_note -1
+expect sethr:45=0 0
+# PRIO LOW: the lowest held sounds; a higher one pressed waits; the lowest let go: the next lowest
+expect sethr:14=10 0
+expect sethr:47=10 0
+midi 90 40 64
+wait 30
+midi 90 3C 64
+wait 30
+expect held_note 60
+midi 90 43 64
+wait 30
+expect held_note 60
+midi 80 3C 00
+wait 50
+expect held_note 64
+midi 80 40 00
+midi 80 43 00
+wait 50
+expect held_note -1
+# PRIO HIGH
+expect sethr:47=20 0
+midi 90 3C 64
+midi 90 43 64
+midi 90 40 64
+wait 50
+expect held_note 67
+midi 80 43 00
+wait 50
+expect held_note 64
+midi 80 40 00
+midi 80 3C 00
+wait 50
+expect held_note -1
+expect sethr:47=0 0
+# the FM-1's own keys: the same (LAST)
+key 0 down 100
+wait 30
+key 4 down 100
+wait 30
+expect held_n 1
+key 4 up
+wait 50
+expect held_n 1
+key 0 up
+wait 50
+expect held_n 0
+# a pedal (CC 64) keeps its notes held: E let go under it, C still sounds E; pedal up: C, then none
+midi B0 40 7F
+midi 90 3C 64
+midi 90 40 64
+wait 30
+midi 80 40 00
+wait 50
+expect held_note 64
+midi B0 40 00
+wait 50
+expect held_note 60
+midi 80 3C 00
+wait 50
+expect held_note -1
+# a fuzz of presses and releases, every note let go at the end: nothing left held, nothing stuck
+midi 90 30 64
+midi 90 32 64
+midi 80 30 00
+midi 90 34 64
+midi 90 35 64
+midi 80 32 00
+midi 90 37 64
+midi 80 35 00
+midi 90 39 64
+midi 90 3B 64
+midi 80 37 00
+midi 80 3B 00
+midi 90 3C 64
+midi 80 34 00
+midi 80 39 00
+wait 50
+expect held_note 60
+midi 80 3C 00
+wait 50
+expect held_note -1
+expect held_n 0
+# UNI (several notes, three voices each): a fourth note takes a held one's voices; let go of it: that one back
+expect sethr:14=30 0
+midi 90 3C 64
+midi 90 40 64
+wait 50
+expect held_n 6
+midi 90 43 64
+wait 50
+expect held_note 67
+midi 80 43 00
+wait 50
+expect held_n 6
+midi 80 3C 00
+midi 80 40 00
+wait 50
+expect held_n 0

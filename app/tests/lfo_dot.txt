@@ -1,0 +1,403 @@
+# The LFO graph's dot (ui.c graph_lfo): the LFO's picture from a note's start (its delay, its fade, then two cycles or
+# more: a faster rate shows more in the same time) across the whole width, the dot on the drawn curve where the LFO is
+# (its time since its start, then its own phase in the cycles drawn: its newest note's, POLY), moving on with it; set
+# against the LFO's real output, within a few pixels (the screen draws 30 times a second). Run by tests/run_tests.sh:
+#   app/build/host/nullwave_host app/tests/lfo_dot.txt app/build/host
+wait 1800
+tap LFO
+wait 100
+expect graph 3
+# LFO 1: VIBRATO by RATE's first touch, slowed to ~1 Hz, DEPTH up (the curve tall)
+turn K2 1
+wait 50
+turn K2 -12
+wait 50
+turn K3 20
+wait 50
+# its WAVE on LFO SHAPE (the second page), the graph there too
+tap LFO
+wait 50
+expect page 33
+expect graph 3
+key 7 down 100
+wait 200
+wait 100
+expect lfo_dot_right >-2
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+expect lfo_dot_right >24
+turn K1 1
+wait 100
+expect lfo_dot_right >-2
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+wait 29
+expect lfo_dot_err <6
+expect lfo_dot_err >-6
+expect lfo_dot_right >24
+turn K1 1
+wait 100
+expect lfo_dot_right >-2
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+expect lfo_dot_right >24
+turn K1 1
+wait 100
+expect lfo_dot_right >-2
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+expect lfo_dot_right >24
+turn K1 3
+wait 100
+expect lfo_dot_right >-2
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+wait 29
+expect lfo_dot_right >24
+key 7 up
