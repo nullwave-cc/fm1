@@ -6,7 +6,7 @@ companion services: SysEx in the update's framing. Those services are documented
 [base/tools/fm1_companion.py](../base/tools/fm1_companion.py). This page is what nullwave puts in them.
 
 The capability query (`0x60`) carries the tags `editor=nullwave/3`, `editor_mod=4` and
-`editor_cmds=70:2,71:2,72:1,73:1,74:1,75:1,76:1,77:1`. An editor checks them first.
+`editor_cmds=70:3,71:2,72:1,73:1,74:1,75:1,76:1,77:1`. An editor checks them first.
 
 - `editor=nullwave/N` is the protocol's version (3: the views 0x70..0x73, with the follow 0x74..0x76). It goes up only
   when something below changes in a way an older editor would misread.
@@ -476,8 +476,8 @@ F7`), numbers little-endian. Every request starts with a version byte and an op;
 asked, a **status** and the op, then its data. Bytes past what a version reads are ignored. An op of 0x80 or more is
 a push the FM-1 sends by itself (a subscription): an editor waiting for an answer skips those.
 
-Versions: STATE and STEPS speak 1 and 2 (2 adds each pattern's DIV, step and time inside the layout), SONG and
-PRESETS 1. A request in a version the command does not speak is refused (status 1), its answer marked version 1.
+Versions: STATE and STEPS speak 1 and 2 (2 adds each pattern's DIV, step and time inside the layout), STATE 3 too
+(from 0.1.5: version 2's state, and the ops MUTE and SOLO), SONG and PRESETS 1. A request in a version the command does not speak is refused (status 1), its answer marked version 1.
 
 | Status | |
 |---|---|
@@ -514,6 +514,8 @@ app/tests/editor_push.txt (the pushes owed while the computer does not read, sen
 | 4 TEMPO | BPM × 10, u16 (400..2400) | out of range (3) past it; busy (2) while CLOCK is not INT (the clock sets the tempo) |
 | 5 LAUNCH | scene, 0..15 | stopped: at once; playing: queued, starting at SCENE LAUNCH's point (BAR, LOOP, NOW), as SAVE + a key |
 | 6 MODE | 0 LOOP, 1 SONG | |
+| 7 MUTE | the channels muted, a bit each (bit 0 channel 1) | version 3 (from 0.1.5, editor_cmds 70:3): as GLO's keys set them, kept with the scene playing; a bit past the six: bad request (1) |
+| 8 SOLO | the channels soloed, a bit each | version 3: the same for solo (any channel soloed: only the soloed ones heard) |
 
 Every op answers with the state (as it is after the op; when refused, as it was), status first. A bad request (1)
 answers without it. Subscribed, the FM-1 pushes the state (op 0x80) when it changes, 10 times a second at most, from
@@ -523,7 +525,7 @@ A push goes out only when the SysEx ring has room for its whole frame, so the ma
 is slow to read. One that finds no room is owed: the FM-1 tries again on each pass of its loop and sends the state as it
 is then, the newest. A change is late at worst, never lost. The same holds for the playhead push (0x71 op 0x82).
 
-The state (version 1: 162 bytes; version 2: 186, answer and push):
+The state (version 1: 162 bytes; versions 2 and 3: 186, answer and push):
 
 | Offset | Size | Field |
 |---|---|---|

@@ -59,7 +59,7 @@ def st(req, op, *a, ver=1):
 
 
 def transport(req, link):
-    """0x70 ops 2..6: the transport from the editor, as the FM-1's buttons and knobs move it"""
+    """0x70 ops 2..8: the transport from the editor, as the FM-1's buttons and knobs move it; mute and solo"""
     s = st(req, 2, 1)
     check("PLAY from the editor: playing, the state back", s[:3] == bytes([1, 0, 2]) and s[3] & 1 and len(s) == 162)
     check("PLAY again: still playing", st(req, 2, 1)[3] & 1)
@@ -90,7 +90,21 @@ def transport(req, link):
     check("MODE SONG", s[1] == 0 and s[3] & 16)
     s = st(req, 6, 0)
     check("MODE LOOP", s[1] == 0 and not s[3] & 16)
-    check("an op past 6: bad request", st(req, 9)[1] == 1)
+    fl = lambda s, ch: s[18 + 28 * ch + 3]   # (a channel's flags, version 3's blocks: bit 0 muted, 1 soloed, 2 heard)
+    s = st(req, 7, 0b000100, ver=3)
+    check("MUTE (version 3) channel 3: muted, not heard, the others not; the state in version 3 (186 bytes)",
+          s[:3] == bytes([3, 0, 7]) and len(s) == 186 and fl(s, 2) & 1 and not fl(s, 2) & 4 and not fl(s, 0) & 1)
+    check("MUTE nothing: heard again", not fl(st(req, 7, 0, ver=3), 2) & 1)
+    s = st(req, 8, 0b010000, ver=3)
+    check("SOLO channel 5: soloed and heard, channel 1 not heard",
+          s[1] == 0 and fl(s, 4) & 2 and fl(s, 4) & 4 and not fl(s, 0) & 4)
+    s = st(req, 8, 0, ver=3)
+    check("SOLO nothing: each heard again", s[1] == 0 and all(not fl(s, c) & 2 and fl(s, c) & 4 for c in range(6)))
+    check("MUTE past six channels: bad request", st(req, 7, 0x40, ver=3)[1] == 1)
+    check("MUTE without its mask: bad request", st(req, 7, ver=3)[1] == 1)
+    check("MUTE in version 2: bad request (the ops are version 3's)", st(req, 7, 1, ver=2)[1] == 1)
+    check("STATE in version 4: refused", st(req, 0, ver=4)[1] == 1)
+    check("an op past 8: bad request", st(req, 9)[1] == 1)
 
 
 GLOBALS = {0xF000: ("ROOT", "key", 0, 11), 0xF001: ("SCALE", "key", 0, 15), 0xF002: ("KEYS", "key", 0, 2),
@@ -253,7 +267,7 @@ def main():
         check("PRESETS: FM6's third (FM BASS) on channel 1", ld[:3] == bytes([1, 0, 2]) and ld[3:6] == bytes([0, 1, 2])
               and ld[6:13] == b"FM BASS")
         check("PRESETS: an empty user slot: out of range", req(0x73, bytes([1, 2, 0, 1, 0, 5]))[1] == 3)
-        check("a version this firmware does not read: refused", req(0x70, bytes([3, 0]))[1] == 1
+        check("a version this firmware does not read: refused", req(0x70, bytes([4, 0]))[1] == 1
               and req(0x72, bytes([2, 0]))[1] == 1)
         transport(req, link)
         globals_(c)

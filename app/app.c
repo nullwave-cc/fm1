@@ -928,7 +928,8 @@ static uint32_t ed_scene(uint8_t *b, uint32_t s)   /* a scene: pat x6, mute, sol
     b[k++] = (uint8_t)seq_scene_used(s);
     return k;
 }
-/* 0x70's ops 2..6: the transport as the FM-1's own buttons and knobs move it; 0 done, else the status */
+/* 0x70's ops 2..8: the transport as the FM-1's own buttons and knobs move it, and the channels' mute and solo as GLO's
+ * keys do (kept with the scene); 0 done, else the status */
 static uint32_t ed_transport(uint32_t op, const uint8_t *q, uint32_t bl)
 {
     uint32_t a = bl >= 3u ? q[2] : 0xFFu, r = seq_rec();
@@ -973,25 +974,35 @@ static uint32_t ed_transport(uint32_t op, const uint8_t *q, uint32_t bl)
             return ED_BAD;
         seq_mode(a);
         return ED_OK;
+    case 7: case 8:                      /* MUTE, SOLO [the channels, a bit each: bit 0 channel 1] (version 3), as
+                                          * GLO's keys set them, kept with the scene */
+        if (ed_ver < 3u || a > 0x3Fu)
+            return ED_BAD;
+        if (op == 7u)
+            seq_set_mute(a);
+        else
+            seq_set_solo(a);
+        return ED_OK;
     default:
         return ED_BAD;
     }
 }
 static int ed_more(uint32_t cmd, const uint8_t *q, uint32_t bl)
 {
-    uint32_t op = bl >= 2u ? q[1] : 0xFFu, k = 3, i, maxv = cmd == ED_STATE || cmd == ED_STEPS ? 2u : 1u;
+    uint32_t op = bl >= 2u ? q[1] : 0xFFu, k = 3, i, maxv = cmd == ED_STATE ? 3u : cmd == ED_STEPS ? 2u : 1u;
     ed_ver = (uint8_t)(bl && q[0] >= 1u && q[0] <= maxv ? q[0] : 1u);
     if (bl < 2u || q[0] < 1u || q[0] > maxv) {
         ed_reply(cmd, ED_BAD, op, 3);
         return 1;
     }
     switch (cmd) {
-    case ED_STATE: {                     /* op 0 get; 1 subscribe (q[2]: 1 on, 0 off); 2..6 the transport */
+    case ED_STATE: {                     /* op 0 get; 1 subscribe (q[2]: 1 on, 0 off); 2..6 the transport; 7, 8
+                                          * mute, solo */
         uint32_t st = ED_OK;
         if (op == 1u) {
             ed_state_sub = bl >= 3u && q[2];
             ed_state_ver = ed_ver;       /* (the pushes in the subscriber's version) */
-        } else if (op >= 2u && op <= 6u)
+        } else if (op >= 2u && op <= 8u)
             st = ed_transport(op, q, bl);
         else if (op != 0u)
             st = ED_BAD;
