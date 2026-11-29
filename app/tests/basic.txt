@@ -81,6 +81,22 @@ expect prs >40
 shot touch.png
 key 7 up
 wait 50
+# the top row (keys 21..27 from the left: 20..26 here), read through the probe, not a converter: pressure too
+key 22 down 60 0
+wait 600
+expect prs <8
+key 22 up
+wait 100
+key 22 down 60 80
+wait 900
+expect prs >40
+key 22 up
+wait 100
+key 26 down 60 80
+wait 900
+expect prs >40
+key 26 up
+wait 50
 # SHIFT + GLO: the SETTINGS screen; HOME taps its groups (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM, MIDI, KEYS, BLUETOOTH): Bluetooth off, kept after a restart, on
 listen
 press OCT-
