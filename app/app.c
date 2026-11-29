@@ -52,7 +52,7 @@ typedef struct {
     uint8_t spare;                       /* (once PLAY's style in test builds: ignored; PLAY draws the wave) */
     uint32_t seen_build;                 /* the build that last started (FM1B_BUILD): another says INSTALLED once */
     uint8_t hp_safe;                     /* AUDIO HEADPHONE SAFE: 0 AUTO (with headphones in), 1 ON, 2 OFF */
-    uint8_t key_read;                    /* SYSTEM 4 KEY READ: 0 COMPENSATE, 1 BLANK (base lib/touch.c) */
+    uint8_t key_read;                    /* SYSTEM 3 KEY READ: 0 COMPENSATE, 1 BLANK (base lib/touch.c) */
     uint8_t rsv8[2];
 } prefs_t;
 #define PREFS_V6_SIZE 88u                /* (the preferences before HOME VIEW: they load, with the two at their defaults) */
@@ -1396,28 +1396,8 @@ int app_expect(const char *what, int *got)
         *got = song.transpose;
         return 1;
     }
-#ifdef PLAT_HOST
-    if (!strcmp(what, "prof")) {          /* the render's time by part since the last (printed), 1 */
-        static uint32_t since;
-        void synth_prof_dump(uint32_t real_ms);
-        synth_prof_dump(plat_ms() - since ? plat_ms() - since : 1u);
-        since = plat_ms();
-        *got = 1;
-        return 1;
-    }
-#endif
     if (!strcmp(what, "budget_used")) {  /* the voices' weighed cost now (0.1 % of the FM-1's render time, synth.c) */
         *got = (int)synth_budget_used();
-        return 1;
-    }
-    if (!strncmp(what, "bench:", 6)) {   /* bench:0 its state (0 none, 1 running, 2 PASS, 3 FAIL), 1 slowest block per
-                                          * mille, 2 late blocks, 3 seconds; bench:9 starts it */
-        uint32_t k = (uint32_t)atoi(what + 6);
-        if (k == 9u) {
-            synth_bench_start();
-            *got = 0;
-        } else
-            *got = (int)synth_bench(k);
         return 1;
     }
     if (!strcmp(what, "sheds")) {        /* the voices the budget faded so far (the screen's VOICE LIMIT) */
@@ -2004,45 +1984,19 @@ static int32_t wave_now(uint32_t ch)
 #define GP_SYNC 0xF020u
 #define GP_CLKOUT 0xF021u
 #define GP_LAUNCH 0xF022u
-#define GP_DIAG 0xF030u                  /* 0xF030 .. 0xF03A: the diagnostics, read only (app.c dg; SETTINGS SYSTEM 2, 3) */
-#define NGP_DIAG 73u                     /* (from 0.1.4-dev18, 0xF03B ..: the render's profile, synth.c synth_prf) */
-#define D20(b) GP_DIAG + (b), GP_DIAG + (b) + 1u, GP_DIAG + (b) + 2u, GP_DIAG + (b) + 3u, GP_DIAG + (b) + 4u, \
+#define GP_DIAG 0xF030u                  /* 0xF030 .. 0xF03B: the diagnostics, read only (app.c dg; SETTINGS SYSTEM 2, 3) */
+#define NGP_DIAG 12u
+#define D12(b) GP_DIAG + (b), GP_DIAG + (b) + 1u, GP_DIAG + (b) + 2u, GP_DIAG + (b) + 3u, GP_DIAG + (b) + 4u, \
                GP_DIAG + (b) + 5u, GP_DIAG + (b) + 6u, GP_DIAG + (b) + 7u, GP_DIAG + (b) + 8u, GP_DIAG + (b) + 9u, \
-               GP_DIAG + (b) + 10u, GP_DIAG + (b) + 11u, GP_DIAG + (b) + 12u, GP_DIAG + (b) + 13u, GP_DIAG + (b) + 14u, \
-               GP_DIAG + (b) + 15u, GP_DIAG + (b) + 16u, GP_DIAG + (b) + 17u, GP_DIAG + (b) + 18u, GP_DIAG + (b) + 19u
-#define D11(b) GP_DIAG + (b), GP_DIAG + (b) + 1u, GP_DIAG + (b) + 2u, GP_DIAG + (b) + 3u, GP_DIAG + (b) + 4u, \
-               GP_DIAG + (b) + 5u, GP_DIAG + (b) + 6u, GP_DIAG + (b) + 7u, GP_DIAG + (b) + 8u, GP_DIAG + (b) + 9u, \
-               GP_DIAG + (b) + 10u
+               GP_DIAG + (b) + 10u, GP_DIAG + (b) + 11u
 static const uint16_t GPID[] = {GP_ROOT, GP_SCALE, GP_KEYS, GP_CHORD, GP_TRANS, GP_OCT, GP_MIDI, GP_MIDI + 1u,
                                 GP_MIDI + 2u, GP_MIDI + 3u, GP_MIDI + 4u, GP_MIDI + 5u, GP_IN, GP_OUT, GP_SYNC, GP_CLKOUT,
-                                GP_LAUNCH, D11(0u), D11(11u), D11(21u), GP_DIAG + 32u, GP_DIAG + 33u, GP_DIAG + 34u,
-                                GP_DIAG + 35u, GP_DIAG + 36u, GP_DIAG + 37u, GP_DIAG + 38u, GP_DIAG + 39u, GP_DIAG + 40u,
-                                GP_DIAG + 41u, GP_DIAG + 42u, GP_DIAG + 43u, GP_DIAG + 44u, GP_DIAG + 45u, GP_DIAG + 46u,
-                                GP_DIAG + 47u, GP_DIAG + 48u, GP_DIAG + 49u, GP_DIAG + 50u, GP_DIAG + 51u,
-                                GP_DIAG + 52u, D20(53u)};
-#undef D11
-#undef D20
+                                GP_LAUNCH, D12(0u)};
+#undef D12
 static const char *const GP_DIAGN[NGP_DIAG] = {"STALLS", "STALL MAX", "FLASH STALLS", "RENDER PEAK", "LATE BLOCKS",
                                                "FLASH WRITES", "FLASH MAX", "IRQ STACK", "MAIN STACK", "UI DRAW", "LFO FPS",
-                                               "T ANALOG", "T FM6", "T PHASE", "T LOFI", "T SAMPLE", "T VOICE", "T TRIO",
-                                               "T WHEEL", "T GRAIN", "T PHYS", "T NOISE", "T SLICE", "T DRUM", "T SUPER",
-                                               "T FILTER", "T POST", "T CHANNELS", "T MASTER", "T SYNTH", "T PEAK",
-                                               "CPU", "T EVENTS", "MAX EVENTS", "MAX CHANNELS", "MAX MASTER",
-                                               "MAX OUTSIDE", "BENCH", "BENCH PEAK", "BENCH LATE", "BENCH SECONDS",
-                                               "T FX LINES", "T CHORUS", "T PUNCH", "T OUTPUT", "T CH SETUP", "T CH VOICES",
-                                               "T SU TRACK", "T SU SLOTS", "T SU LFOPAR", "T SU LFOS", "T WAIT",
-                                               "T MAX WAIT", "W ANALOG", "W FM6", "W PHASE", "W LOFI", "W SAMPLE",
-                                               "W VOICE", "W TRIO", "W WHEEL", "W GRAIN", "W PHYS", "W NOISE", "W SLICE",
-                                               "W DRUM", "W SUPER", "W VOICES", "W FADING", "W CHANNELS", "W MASTER",
-                                               "W NOTES", "W CORE CH"};
-static const char *const GP_DIAGU[NGP_DIAG] = {0, "us", 0, "%/10", 0, 0, "ms", "B", "B", "us", "/s",
-                                               "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10",
-                                               "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10",
-                                               "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", 0, "%/10",
-                                               0, "s", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10",
-                                               "%/10", "%/10", "%/10", "%/10", "%/10",
-                                               "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10", "%/10",
-                                               "%/10", "%/10", "%/10", "%/10", "%/10", 0, 0, "%/10", "%/10", 0, "%/10"};
+                                               "CPU"};
+static const char *const GP_DIAGU[NGP_DIAG] = {0, "us", 0, "%/10", 0, 0, "ms", "B", "B", "us", "/s", "%/10"};
 #define NGP ((uint32_t)(sizeof GPID / sizeof GPID[0]))
 #define GP_AT (NEDP + 3u)                /* (the first global's index) */
 static const char *const GP_MCH[17] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
@@ -2115,36 +2069,7 @@ static int32_t gp_get(uint32_t id)
     case GP_DIAG + 8u: return nw_stack_used(PLAT_STK_MAIN);
     case GP_DIAG + 9u: return (int32_t)ui.draw_us;   /* (a frame's drawing, averaged) */
     case GP_DIAG + 10u: return (int32_t)ui.lfo_fps;  /* (the LFO picture's redraws a second) */
-    case GP_DIAG + 31u: return (int32_t)(nw_cpu * 10u / 16u);   /* (the render's load, its falling peak, per mille) */
-    case GP_DIAG + 11u: case GP_DIAG + 12u: case GP_DIAG + 13u: case GP_DIAG + 14u: case GP_DIAG + 15u:
-    case GP_DIAG + 16u: case GP_DIAG + 17u: case GP_DIAG + 18u: case GP_DIAG + 19u: case GP_DIAG + 20u:
-    case GP_DIAG + 21u: case GP_DIAG + 22u: case GP_DIAG + 23u: case GP_DIAG + 24u: case GP_DIAG + 25u:
-    case GP_DIAG + 26u: case GP_DIAG + 27u: case GP_DIAG + 28u: case GP_DIAG + 29u: case GP_DIAG + 30u: {
-        extern uint32_t synth_prf(uint32_t i);   /* (the render's profile, per mille of real time: synth.c) */
-        return (int32_t)synth_prf(id - GP_DIAG - 11u);
-    }
-    case GP_DIAG + 41u: case GP_DIAG + 42u: case GP_DIAG + 43u: case GP_DIAG + 44u: case GP_DIAG + 45u:
-    case GP_DIAG + 46u: case GP_DIAG + 47u: case GP_DIAG + 48u: case GP_DIAG + 49u: case GP_DIAG + 50u: {
-        extern uint32_t synth_prf(uint32_t i);   /* (the master's stages, the channels' set-up and voices' loop) */
-        return (int32_t)synth_prf(30u + id - GP_DIAG - 41u);
-    }
-    case GP_DIAG + 51u: case GP_DIAG + 52u: {
-        extern uint32_t synth_prf(uint32_t i);   /* (the first core waiting on the second: over a second, the most) */
-        return (int32_t)synth_prf(40u + id - GP_DIAG - 51u);
-    }
-    case GP_DIAG + 53u: case GP_DIAG + 54u: case GP_DIAG + 55u: case GP_DIAG + 56u: case GP_DIAG + 57u:
-    case GP_DIAG + 58u: case GP_DIAG + 59u: case GP_DIAG + 60u: case GP_DIAG + 61u: case GP_DIAG + 62u:
-    case GP_DIAG + 63u: case GP_DIAG + 64u: case GP_DIAG + 65u: case GP_DIAG + 66u: case GP_DIAG + 67u:
-    case GP_DIAG + 68u: case GP_DIAG + 69u: case GP_DIAG + 70u: case GP_DIAG + 71u: case GP_DIAG + 72u: {
-        extern uint32_t synth_prf(uint32_t i);   /* (the second's slowest render, part by part) */
-        return (int32_t)synth_prf(42u + id - GP_DIAG - 53u);
-    }
-    case GP_DIAG + 37u: case GP_DIAG + 38u: case GP_DIAG + 39u: case GP_DIAG + 40u:
-        return (int32_t)synth_bench(id - GP_DIAG - 37u);   /* (the benchmark: state, slowest block, late, seconds) */
-    case GP_DIAG + 32u: case GP_DIAG + 33u: case GP_DIAG + 34u: case GP_DIAG + 35u: case GP_DIAG + 36u: {
-        extern uint32_t synth_prf(uint32_t i);
-        return (int32_t)synth_prf(id - GP_DIAG - 12u);   /* (20 .. 24) */
-    }
+    case GP_DIAG + 11u: return (int32_t)(nw_cpu * 10u / 16u);   /* (the render's load, its falling peak, per mille) */
     default: return prefs.midi_ch[(id - GP_MIDI) % NCH];
     }
 }

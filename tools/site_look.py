@@ -212,6 +212,29 @@ main{max-width:1120px!important;margin:0 auto;padding:0 32px 72px!important}
 .in-text h2,.in-more h2{font-size:clamp(26px,3vw,34px);margin:0 0 16px}
 .in-dev .fm1-3d{aspect-ratio:3/2}
 .in-step[aria-current] .kicker b{color:var(--red)}
+.in-flow .in-step{display:none}.in-flow .in-step.on{display:block;border-top:0;padding-top:24px}
+.in-flow .in-step.on .in-text{animation:wz-in .25s ease-out}@keyframes wz-in{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.in-flow .in-step.on .in-text{animation:none}}
+.wz-bar{height:2px;background:var(--line);margin:24px 0 0;border-radius:2px;overflow:hidden}
+.wz-bar i{display:block;height:100%;width:25%;background:var(--red);transition:width .3s}
+.in-steps a.wz-done span{color:var(--fg)}.in-steps a[aria-disabled]{opacity:.45;pointer-events:none}
+.wz-nav{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap}
+.wz-next{background:var(--fg);color:var(--btn-fg);border-color:var(--fg);min-height:46px;padding:0 24px}
+.wz-next:hover:not(:disabled){background:var(--red);border-color:var(--red);color:#fff}
+.wz-check{margin:16px 0 0;padding:0;list-style:none}.wz-check li{position:relative;padding:6px 0 6px 26px}
+.wz-check li::before{content:"";position:absolute;left:2px;top:13px;width:10px;height:10px;border:1.5px solid var(--red);
+  border-radius:50%}
+.wz-nomidi{border:1px solid var(--red);border-radius:12px;padding:12px 16px;margin-top:16px}
+main #alert:not(:empty){border:1px solid var(--red);border-radius:12px;padding:12px 16px;color:var(--fg)}
+.wz-agree{display:flex;gap:10px;align-items:flex-start;margin:18px 0 0}.wz-agree input{margin-top:4px;accent-color:var(--red)}
+dialog.wz-inline{position:static;margin:24px 0 0;max-width:40em;border:1px solid var(--red);border-radius:12px;
+  background:var(--bg);color:var(--fg);padding:16px 20px}
+.in-steps a b{font-weight:inherit}
+html:not([lang="es"]) [data-lang="es"],html[lang="es"] [data-lang="en"]{display:none!important}
+.in-step h2:focus{outline:none}
+.wz-help{padding:28px 0 8px;border-top:1px solid var(--line);margin-top:24px}.wz-help a{color:var(--dim)}
+@media(max-width:860px){.in-flow .in-step .in-dev{order:0;max-width:420px}.in-flow .in-step .in-dev .fm1-3d{aspect-ratio:16/9}
+  .in-steps a{min-height:32px;padding:0 10px;font-size:13px}}
 .in-demo{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;
   padding:8px 8px 8px 18px;border:1px solid var(--edge);border-radius:999px;background:var(--bg)}
 .in-demo .kicker{margin:0;color:var(--red)}
@@ -311,6 +334,11 @@ def links(html, base, backup=True):
     return re.sub(r'href="(?:\.\./)+(?:index\.html)?"', f'href="{base}"', html)
 
 
+def L2(en, es, tag="span"):
+    """a text in English and Spanish, the one shown by the page's language (the installer's switch: html[lang])"""
+    return f'<{tag} data-lang="en">{en}</{tag}><{tag} data-lang="es" lang="es">{es}</{tag}>'
+
+
 def installer_flow(html, version):
     """the installer as four steps (connect, back up, install, done), each with the FM-1 drawn doing it (device.js
     data-steps), then by hand, back to the official firmware, and reporting a problem; its own workings (fm1-base's
@@ -353,65 +381,103 @@ def installer_flow(html, version):
         import json
         return (f'<div class="fm1-3d" data-mode="still" data-view="three" data-interval="2200" '
                 f'data-steps="{html_escape(json.dumps(steps))}" role="img" aria-label="{label}"></div>')
-    step = lambda n, k, title, body, d: (
+    T = lambda k, en: f'<span data-t="{k}">{en}</span>'   # (a wizard text: English here, both languages in WZ_TEXT)
+    P = lambda k, en: f'<p data-t="{k}">{en}</p>'
+
+    def nav_(n, nxt_key=None, nxt_en=None, gate=""):   # (the wizard's own buttons: back, next)
+        back = f'<button type="button" class="btn wz-back" data-t="wzback">{WZ_TEXT["en"]["wzback"]}</button>' if n > 1 else ""
+        nxt = (f'<button type="button" class="btn wz-next"{gate}><span data-t="{nxt_key}">{nxt_en}</span> '
+               f'<span class="arr">→</span></button>') if nxt_key else ""
+        return f'<div class="btns wz-nav">{back}{nxt}</div>'
+    step = lambda n, k, tk, title, body, d: (
         f'<section class="in-step" id="{k}" data-step="{n}"><div class="in-grid"><div class="in-text">'
-        f'<div class="kicker"><b>{n:02d}</b> Step {n} of 4</div><h2>{title}</h2>{body}</div>'
+        f'<div class="kicker"><b>{n:02d}</b> <span data-t="wzstep{n}">Step {n} of 5</span></div>'
+        f'<h2 data-t="{tk}">{title}</h2>{body}</div>'
         f'<div class="in-dev">{d}</div></div></section>')
+    E = WZ_TEXT["en"]
+    chips = "".join(f'<li><a href="#{k}"><span>{n:02d}</span><b data-t="wzchip{n}">{E["wzchip" + str(n)]}</b></a></li>'
+                    for n, k in enumerate(("connect", "backup", "review", "install", "done"), 1))
     out = (
         '<div class="in-flow">'
         f'<header class="in-hero">{lang}<div class="kicker"><b>●</b> Version {version}</div>'
-        f'<h1>Install nullwave</h1>{intro}'
-        '<ol class="in-steps" aria-label="The steps"><li><a href="#connect"><span>01</span>Connect</a></li>'
-        '<li><a href="#backup"><span>02</span>Back up</a></li><li><a href="#install"><span>03</span>Install</a></li>'
-        '<li><a href="#done"><span>04</span>Done</a></li></ol></header>'
-        + step(1, "connect", "Connect the FM-1.",
-               '<p>Plug the FM-1 into this computer with a USB data cable and switch it on. Use Chrome or Edge; '
-               'when the browser asks to use MIDI devices, allow it.</p>' + direct,
+        f'<h1><span data-t="wztitle">{E["wztitle"]}</span> null<span class="w">wave</span></h1>{intro}'
+        f'<ol class="in-steps" aria-label="The steps">{chips}</ol></header>'
+        + step(1, "connect", "wzh1", E["wzh1"],
+               P("wz1a", E["wz1a"])
+               + '<ul class="wz-check">' + "".join(f'<li data-t="wz1c{k}">{E["wz1c" + str(k)]}</li>' for k in (1, 2, 3))
+               + '</ul>'
+               + f'<p class="wz-nomidi" hidden data-t="wznomidi">{E["wznomidi"]}</p>' + direct
+               + nav_(1, "wznext1", E["wznext1"]),
                dev([{"on": "SCREEN", "screen": "@splash"}, {"on": "SCREEN", "screen": "PLAY_MAIN"}],
                    "The FM-1 switched on, showing nullwave or its own firmware"))
-        + step(2, "backup", "Back it up.",
-               '<p>Installing can lose what is saved on the FM-1. Before the first install, keep a full backup '
-               'of it.</p>' + bak + mboot,
+        + step(2, "backup", "wzh2", E["wzh2"],
+               P("wz2a", E["wz2a"]) + bak
+               + f'<p class="opt wz-agree"><input type="checkbox" id="wz-bak"><label for="wz-bak" data-t="bakok">'
+                 f'I\'ve backed up, or have nothing to keep.</label></p>' + mboot
+               + nav_(2, "wznext2", E["wznext2"], ' disabled'),
                dev([{"on": "SAVE", "screen": "PLAY_MAIN"}, {"on": "SAVE", "press": "SAVE", "screen": "PLAY_MAIN"}],
                    "The FM-1, nothing to press: the backup is made on the computer"))
-        + step(3, "install", "Install.",
-               '<p>Press Install. The ring here fills as it writes. On the FM-1, nullwave says INSTALLING for a '
-               'moment, then the FM-1\'s own updater takes the screen: a cream screen with UPDATING, DO NOT '
-               'UNPLUG and a bar filling. That screen is the FM-1\'s, not nullwave\'s, and it means all is well '
-               '(it may also stay dark). Leave the cable in until this page says Done.</p>'
-               + warn + go + ring + prog + status + alert + log + pick,
+        + step(3, "review", "wzh3", E["wzh3"],
+               P("wz3a", E["wz3a"]) + P("confirm1", "") + warn
+               + f'<p class="wz-boot" hidden data-t="confirmboot"></p>'
+               + f'<p class="opt wz-agree"><input type="checkbox" id="wz-ok"><label for="wz-ok" data-t="wz3ok">'
+                 f'{E["wz3ok"]}</label></p>'
+               + '<div class="btns wz-nav">'
+                 f'<button type="button" class="btn wz-back" data-t="wzback">{E["wzback"]}</button>' + go + '</div>',
+               dev([{"on": "SCREEN", "screen": "PLAY_MAIN"}], "The FM-1, ready to be written"))
+        + step(4, "install", "wzh4", E["wzh4"],
+               P("wz4a", E["wz4a"]) + ring + prog + status + alert
+               + f'<div class="btns wz-retry" hidden><button type="button" class="btn wz-back" data-t="wzretry">'
+                 f'{E["wzretry"]}</button></div>' + log + pick,
                dev([{"on": "SCREEN", "screen": "INSTALLING"}], "nullwave handing over to the FM-1's updater"))
-        + step(4, "done", "Done.",
-               '<p>The FM-1 restarts into nullwave: the logo says INSTALLED and the version, then PLAY. Your songs '
-               'and settings stay.</p>'
-               '<div class="btns"><a class="btn" href="../quick-start/">Quick start <span class="arr">→</span></a>'
-               '<a class="btn" href="../manual/">Manual</a></div>',
+        + step(5, "done", "wzh5", E["wzh5"],
+               P("wz5a", E["wz5a"])
+               + '<div class="btns"><a class="btn wz-next" href="../quick-start/"><span data-t="wz5qs">'
+                 f'{E["wz5qs"]}</span> <span class="arr">→</span></a>'
+                 f'<a class="btn" href="../editor/" data-t="wz5ed">{E["wz5ed"]}</a>'
+                 f'<a class="btn" href="../manual/" data-t="wz5man">{E["wz5man"]}</a></div>',
                dev([{"on": "SCREEN", "screen": "INSTALLED"}, {"on": "SCREEN,KEYS", "screen": "PLAY_FM6"}],
                    "The FM-1 running nullwave"))
-        + '<section class="in-more" id="by-hand"><div class="kicker">If it goes wrong</div><h2>By hand.</h2>'
-          '<div class="in-grid"><div class="in-text">'
-          '<p><strong>The installer can\'t find the FM-1, or nullwave starts but USB doesn\'t answer:</strong> '
-          'switch the FM-1 off, hold <b>REC</b> and switch it on. It shows UPDATE MODE (REC); press Install '
-          'again.</p><p><strong>nullwave fails to start twice in a row:</strong> it opens SAFE MODE, USB on. '
-          'Press Install here, or PLAY on the FM-1 to try again.</p>'
-          '<p><strong>Nothing starts at all:</strong> restore the full backup from step 2.</p>' + brick + '</div>'
-          '<div class="in-dev">'
+        + '<div class="wz-help"><a href="#by-hand">' + L2("Something went wrong? Help and other options ↓",
+                                                          "¿Algo salió mal? Ayuda y otras opciones ↓") + '</a></div>'
+        + '<section class="in-more" id="by-hand"><div class="kicker">' + L2("If it goes wrong", "Si algo falla")
+        + '</div><h2>' + L2("By hand.", "A mano.") + '</h2><div class="in-grid"><div class="in-text">'
+        + L2('<p><strong>The installer can\'t find the FM-1, or nullwave starts but USB doesn\'t answer:</strong> '
+             'switch the FM-1 off, hold <b>REC</b> and switch it on. It shows UPDATE MODE (REC); press Install '
+             'again.</p><p><strong>nullwave fails to start twice in a row:</strong> it opens SAFE MODE, USB on. '
+             'Press Install here, or PLAY on the FM-1 to try again.</p>'
+             '<p><strong>Nothing starts at all:</strong> restore the full backup from step 2.</p>',
+             '<p><strong>El instalador no encuentra el FM-1, o nullwave arranca pero el USB no responde:</strong> '
+             'apaga el FM-1, mantén <b>REC</b> y enciéndelo. Muestra UPDATE MODE (REC); pulsa Instalar otra '
+             'vez.</p><p><strong>nullwave no arranca dos veces seguidas:</strong> abre SAFE MODE, con USB. Pulsa '
+             'Instalar aquí, o PLAY en el FM-1 para intentarlo otra vez.</p>'
+             '<p><strong>No arranca nada:</strong> restaura la copia de seguridad completa del paso 2.</p>', "div")
+        + brick + '</div><div class="in-dev">'
         + dev([{"on": "REC", "screen": "@splash"}, {"on": "REC", "press": "REC", "screen": "UPDATE_MODE"},
                {"on": "PLAY STOP,REC", "screen": "SAFE_MODE"}], "REC held at power-on: update mode")
         + '</div></div></section>'
-        + '<section class="in-more" id="factory"><div class="kicker">Start over</div><h2>Reset to factory.</h2>'
+        + '<section class="in-more" id="factory"><div class="kicker">' + L2("Start over", "Empezar de cero")
+        + '</div><h2>' + L2("Reset to factory.", "Restablecer de fábrica.") + '</h2>'
           '<div class="in-grid"><div class="in-text">'
-          '<p>Puts nullwave back as it was just after installing. It is separate from installing, and it '
-          '<strong>erases</strong>:</p><ul class="fr-list"><li>every song, with its scenes, patterns and channel '
-          'names</li><li>the 32 user sound slots and the FM6 bank</li><li>every setting (SETTINGS, the octave, the '
-          'channel the keys play)</li></ul><p>It keeps nullwave itself, the FM-1\'s own calibration and its '
-          'Bluetooth pairings, and it never touches the FM-1\'s updater. On the FM-1 itself: SETTINGS → SYSTEM 2, '
-          'turn RESET (KNOB 1), then hold PLAY for 3 seconds.</p>'
-          '<div class="fr-box"><div class="btns"><button class="btn" id="fr-connect" type="button">Connect the FM-1'
-          '</button><button class="btn" id="fr-backup" type="button" disabled>Download a backup first</button></div>'
-          '<label class="fr-type">Type <b>RESET</b> to confirm <input id="fr-word" autocomplete="off" '
-          'spellcheck="false" disabled></label><div class="btns"><button class="btn fr-go" id="fr-go" type="button" '
-          'disabled>Erase and reset</button></div>'
+        + L2('<p>Puts nullwave back as it was just after installing. It is separate from installing, and it '
+             '<strong>erases</strong>:</p><ul class="fr-list"><li>every song, with its scenes, patterns and channel '
+             'names</li><li>the 32 user sound slots and the FM6 bank</li><li>every setting (SETTINGS, the octave, '
+             'the channel the keys play)</li></ul><p>It keeps nullwave itself, the FM-1\'s own calibration and its '
+             'Bluetooth pairings, and it never touches the FM-1\'s updater. On the FM-1 itself: SETTINGS → SYSTEM 2, '
+             'turn RESET (KNOB 1), then hold PLAY for 3 seconds.</p>',
+             '<p>Deja nullwave como recién instalado. Es aparte de la instalación, y <strong>borra</strong>:</p>'
+             '<ul class="fr-list"><li>todas las canciones, con sus escenas, patrones y nombres de canal</li><li>las '
+             '32 ranuras de sonidos de usuario y el banco FM6</li><li>todos los ajustes (SETTINGS, la octava, el '
+             'canal que tocan las teclas)</li></ul><p>Mantiene nullwave, la calibración del FM-1 y sus '
+             'emparejamientos Bluetooth, y nunca toca el actualizador del FM-1. En el propio FM-1: SETTINGS → '
+             'SYSTEM 2, gira RESET (KNOB 1) y mantén PLAY 3 segundos.</p>', "div")
+        + '<div class="fr-box"><div class="btns"><button class="btn" id="fr-connect" type="button">'
+        + L2("Connect the FM-1", "Conectar el FM-1") + '</button><button class="btn" id="fr-backup" type="button" '
+          'disabled>' + L2("Download a backup first", "Descargar antes una copia") + '</button></div>'
+          '<label class="fr-type">' + L2("Type <b>RESET</b> to confirm", "Escribe <b>RESET</b> para confirmar")
+        + ' <input id="fr-word" autocomplete="off" spellcheck="false" disabled></label><div class="btns">'
+          '<button class="btn fr-go" id="fr-go" type="button" disabled>' + L2("Erase and reset", "Borrar y restablecer")
+        + '</button></div>'
           '<div class="fr-ring" id="fr-ring" hidden><svg viewBox="0 0 120 120" aria-hidden="true">'
           '<circle cx="60" cy="60" r="52" class="fr-track"/><circle cx="60" cy="60" r="52" class="fr-arc" '
           'id="fr-arc"/><circle cx="60" cy="60" r="30" class="fr-disc"/><line x1="36" y1="84" x2="84" y2="36" '
@@ -421,11 +487,82 @@ def installer_flow(html, version):
         + dev([{"on": "SCREEN", "screen": "FACTORY_RESET"}, {"on": "SCREEN", "screen": "INSTALLED"}],
               "The FM-1 erasing nullwave's songs and settings, then starting as new")
         + '</div></div></section>'
-        + f'<section class="in-more" id="official"><div class="kicker">Go back</div>'
-          f'<h2>Back to the official firmware.</h2>{back}{mvave}{stock}</section>'
+        + '<section class="in-more" id="official"><div class="kicker">' + L2("Go back", "Volver") + '</div>'
+          '<h2>' + L2("Back to the official firmware.", "Volver al firmware oficial.") + f'</h2>{back}{mvave}{stock}</section>'
         + f'<section class="in-more" id="report">{report}</section>'
-        + (f'<div class="in-rest">{rest}</div>' if rest else "") + home + "</div>" + FLOW_JS + DEMO_JS + FACTORY_JS)
+        + (f'<div class="in-rest">{rest}</div>' if rest else "") + home + "</div>" + WIZ_JS + DEMO_JS + FACTORY_JS)
     return html[:m.start()] + "<main>" + out + "</main>" + html[m.end():]
+
+
+# the wizard's own words, English and Spanish (the installer's language switch, its TEXT, takes them in: wz_text)
+WZ_TEXT = {
+    "en": {
+        "wztitle": "Install", "wzback": "Back", "wzretry": "Back, to try again",
+        "wzchip1": "Connect", "wzchip2": "Back up", "wzchip3": "Confirm", "wzchip4": "Install", "wzchip5": "Done",
+        "wzstep1": "Step 1 of 5", "wzstep2": "Step 2 of 5", "wzstep3": "Step 3 of 5", "wzstep4": "Step 4 of 5",
+        "wzstep5": "Step 5 of 5",
+        "wzh1": "Connect the FM-1.",
+        "wz1a": "Plug the FM-1 into this computer with a USB cable and switch it on. Use Chrome or Edge; when the "
+                "browser asks to use MIDI devices, allow it.",
+        "wz1c1": "A USB cable that carries data (a charging-only cable shows nothing)",
+        "wz1c2": "The FM-1 plugged straight into the computer, not through a hub",
+        "wz1c3": "Other apps and tabs that use MIDI closed",
+        "wznomidi": "This browser can't talk to the FM-1. Open this page in Chrome or Edge on a computer (not on a "
+                    "phone, or in Safari or Firefox).",
+        "wznext1": "It's connected",
+        "wzh2": "Back it up.",
+        "wz2a": "Installing can lose what is saved on the FM-1: songs, sounds and settings. Before the first install, "
+                "keep a full backup of it.",
+        "wznext2": "Next",
+        "wzh3": "Confirm.",
+        "wz3a": "nullwave is about to be written to the FM-1. Your songs and settings from an earlier nullwave stay.",
+        "wz3ok": "I understand: I won't unplug the FM-1 or switch it off until this page says Done.",
+        "wzh4": "Installing.",
+        "wz4a": "The ring fills as it writes. On the FM-1, nullwave says INSTALLING for a moment, then the FM-1's own "
+                "updater takes the screen (UPDATING, DO NOT UNPLUG, a bar), or it stays dark. Both mean all is well.",
+        "wzh5": "Done.",
+        "wz5a": "The FM-1 restarts into nullwave: the logo says INSTALLED and the version, then PLAY.",
+        "wz5qs": "Quick start", "wz5ed": "Editor", "wz5man": "Manual",
+    },
+    "es": {
+        "wztitle": "Instalar", "wzback": "Atrás", "wzretry": "Atrás, para intentarlo otra vez",
+        "wzchip1": "Conectar", "wzchip2": "Copia", "wzchip3": "Confirmar", "wzchip4": "Instalar", "wzchip5": "Listo",
+        "wzstep1": "Paso 1 de 5", "wzstep2": "Paso 2 de 5", "wzstep3": "Paso 3 de 5", "wzstep4": "Paso 4 de 5",
+        "wzstep5": "Paso 5 de 5",
+        "wzh1": "Conecta el FM-1.",
+        "wz1a": "Conecta el FM-1 a este ordenador con un cable USB y enciéndelo. Usa Chrome o Edge; cuando el "
+                "navegador pida usar dispositivos MIDI, permítelo.",
+        "wz1c1": "Un cable USB que transmita datos (uno solo de carga no muestra nada)",
+        "wz1c2": "El FM-1 conectado directamente al ordenador, no a través de un hub",
+        "wz1c3": "Otras apps y pestañas que usen MIDI, cerradas",
+        "wznomidi": "Este navegador no puede comunicarse con el FM-1. Abre esta página en Chrome o Edge en un "
+                    "ordenador (no en un teléfono, ni en Safari o Firefox).",
+        "wznext1": "Ya está conectado",
+        "wzh2": "Haz una copia de seguridad.",
+        "wz2a": "Al instalar se puede perder lo guardado en el FM-1: canciones, sonidos y ajustes. Antes de la primera "
+                "instalación, guarda una copia de seguridad completa.",
+        "wznext2": "Siguiente",
+        "wzh3": "Confirma.",
+        "wz3a": "Se va a escribir nullwave en el FM-1. Tus canciones y ajustes de un nullwave anterior se mantienen.",
+        "wz3ok": "Entendido: no desconectaré ni apagaré el FM-1 hasta que esta página diga Listo.",
+        "wzh4": "Instalando.",
+        "wz4a": "El anillo se llena mientras escribe. En el FM-1, nullwave muestra INSTALLING un momento y luego el "
+                "actualizador del propio FM-1 ocupa la pantalla (UPDATING, DO NOT UNPLUG, una barra), o se queda "
+                "oscura. Las dos cosas significan que todo va bien.",
+        "wzh5": "Listo.",
+        "wz5a": "El FM-1 se reinicia con nullwave: el logo muestra INSTALLED y la versión, y luego PLAY.",
+        "wz5qs": "Guía rápida", "wz5ed": "Editor", "wz5man": "Manual",
+    },
+}
+
+
+def wz_text(html):
+    """the wizard's words into the installer's TEXT (en and es), so its language switch takes them too"""
+    import json
+    for lg in ("en", "es"):
+        add = "".join(f"    {k}: {json.dumps(v, ensure_ascii=False)},\n" for k, v in WZ_TEXT[lg].items())
+        html = html.replace(f"  {lg}: {{\n", f"  {lg}: {{\n" + add, 1)
+    return html
 
 
 FACTORY_JS = """<style>
@@ -453,6 +590,7 @@ const BACKUP = ["song-a", "song-b", "song-c", "song-d", "song-e", "song-f", "son
   "fm6-bank", "settings"];
 let c = null, files = [], access = null, port = null;
 const say = (t) => { $("fr-status").textContent = t; };
+const L = (en, es) => document.documentElement.lang === "es" ? es : en;
 const ring = (v) => { $("fr-ring").hidden = false; $("fr-arc").style.strokeDashoffset = 326.7 * (1 - v / 100);
   $("fr-pc").textContent = Math.round(v) + "%"; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -460,45 +598,45 @@ function ready(on) { $("fr-backup").disabled = !on; $("fr-word").disabled = !on;
 function check() { $("fr-go").disabled = !(c || demo) || $("fr-word").value.trim().toUpperCase() !== "RESET"; }
 $("fr-word").addEventListener("input", check);
 $("fr-connect").addEventListener("click", async () => {
-  if (demo) { say("Found nullwave on the FM-1 (demo: nothing is sent)."); ready(true); return; }
+  if (demo) { say(L("Found nullwave on the FM-1 (demo: nothing is sent).", "Se encontró nullwave en el FM-1 (demo: no se envía nada).")); ready(true); return; }
   try {
     access = access || await navigator.requestMIDIAccess({ sysex: true });
     const found = (await findCompanions(access)).filter((f) => (f.hello.extras || {}).editor);
-    if (!found.length) { say("No FM-1 running nullwave found. Check the USB cable, close other MIDI apps, try again."); return; }
+    if (!found.length) { say(L("No FM-1 running nullwave found. Check the USB cable, close other MIDI apps, try again.", "No se encontró ningún FM-1 con nullwave. Comprueba el cable USB, cierra otras apps MIDI e inténtalo otra vez.")); return; }
     port = found[0];
     c = new Companion(port.input, port.output);
     files = await c.files();
-    say("Found nullwave on the FM-1. Download a backup first, then type RESET.");
+    say(L("Found nullwave on the FM-1. Download a backup first, then type RESET.", "Se encontró nullwave en el FM-1. Descarga antes una copia y luego escribe RESET."));
     ready(true);
-  } catch (e) { say("The FM-1 could not be reached: " + (e.message || e)); }
+  } catch (e) { say(L("The FM-1 could not be reached: ", "No se pudo contactar con el FM-1: ") + (e.message || e)); }
 });
 $("fr-backup").addEventListener("click", async () => {
   const day = new Date().toISOString().slice(0, 10), out = [];
-  if (demo) { say("Backup: nullwave-backup-" + day + ".zip (demo: not made)."); return; }
+  if (demo) { say(L("Backup: ", "Copia: ") + "nullwave-backup-" + day + ".zip" + L(" (demo: not made).", " (demo: no se hizo).")); return; }
   try {
     for (const name of BACKUP) {
       const i = files.findIndex((f) => f.name === name);
       if (i < 0 || !files[i].size) continue;
-      say("Backing up " + name + "...");
+      say(L("Backing up ", "Copiando ") + name + "...");
       out.push({ name: name + ".bin", data: await c.read(i) });
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([zip(out, new Date())], { type: "application/zip" }));
     a.download = "nullwave-backup-" + day + ".zip";
     a.click();
-    say("Backup saved: " + a.download + " (" + out.length + " files). Now type RESET.");
-  } catch (e) { say("The backup failed: " + (e.message || e) + ". Nothing was erased."); }
+    say(L("Backup saved: ", "Copia guardada: ") + a.download + " (" + out.length + L(" files). Now type RESET.", " archivos). Ahora escribe RESET."));
+  } catch (e) { say(L("The backup failed: ", "La copia falló: ") + (e.message || e) + L(". Nothing was erased.", ". No se borró nada.")); }
 });
 $("fr-go").addEventListener("click", async () => {
-  if (!confirm("Erase every song, user sound and setting on this FM-1? This can't be undone.")) return;
+  if (!confirm(L("Erase every song, user sound and setting on this FM-1? This can't be undone.", "¿Borrar todas las canciones, sonidos de usuario y ajustes de este FM-1? No se puede deshacer."))) return;
   $("fr-go").disabled = $("fr-word").disabled = $("fr-backup").disabled = $("fr-connect").disabled = true;
   let v = 0;
   const tick = setInterval(() => { v = Math.min(95, v + 3); ring(v); }, 120);
   try {
     if (!demo) {
       const i = files.findIndex((f) => f.name === "factory-reset");
-      if (i < 0) throw new Error("this nullwave has no factory reset: install the latest version first");
-      say("Erasing on the FM-1. Don't unplug it.");
+      if (i < 0) throw new Error(L("this nullwave has no factory reset: install the latest version first", "este nullwave no tiene restablecimiento de fábrica: instala antes la última versión"));
+      say(L("Erasing on the FM-1. Don't unplug it.", "Borrando en el FM-1. No lo desconectes."));
       await c.write(i, WORDS);
       c.close(); c = null;
       await wait(4500);
@@ -508,37 +646,106 @@ $("fr-go").addEventListener("click", async () => {
         else await wait(1000);
       }
     } else {
-      say("Erasing on the FM-1 (demo). Don't unplug it.");
+      say(L("Erasing on the FM-1 (demo). Don't unplug it.", "Borrando en el FM-1 (demo). No lo desconectes."));
       await wait(4000);
     }
     clearInterval(tick); ring(100);
-    say(c || demo ? "Done. nullwave starts as new: the FM-1 says INSTALLED, then PLAY." :
-      "Done on the FM-1; it hasn't answered since its restart. Switch it off and on if its screen stays dark.");
+    say(c || demo ? L("Done. nullwave starts as new: the FM-1 says INSTALLED, then PLAY.", "Listo. nullwave arranca como nuevo: el FM-1 muestra INSTALLED y luego PLAY.") :
+      L("Done on the FM-1; it hasn't answered since its restart. Switch it off and on if its screen stays dark.", "Hecho en el FM-1; no ha respondido desde su reinicio. Apágalo y enciéndelo si la pantalla sigue oscura."));
   } catch (e) {
     clearInterval(tick); $("fr-ring").hidden = true;
-    say("Not reset: " + (e.message || e) + ". Nothing was erased.");
+    say(L("Not reset: ", "No se restableció: ") + (e.message || e) + L(". Nothing was erased.", ". No se borró nada."));
     $("fr-connect").disabled = false; ready(!!c);
   }
 });
 </script>"""
 
 
-FLOW_JS = """<script>
-/* the step you're on, marked: back up while the dialog asks, install while it writes, done when it says so */
+WIZ_JS = """<script>
+/* the installer as a wizard: one step at a time, each moved on by the user, its progress above. Connect moves on only
+   where the browser has Web MIDI, Back up only once its box is ticked, Confirm's Install only once its box is ticked:
+   the installer's own confirmation (fm1-base's dialog) is then these steps, so it is answered here and never opens
+   over the page; anywhere else (back to the stock firmware) it opens in place, under the button that asked. Install
+   follows the installer: it writes (the ring), Done when it says so, an error with a way back. A step passed can be
+   gone back to, never one ahead; while it writes there is no going back */
 addEventListener('DOMContentLoaded', function () {   /* (the dialogs come after main) */
-  var bar = document.getElementById('bar'), conf = document.getElementById('confirm'), st = document.getElementById('status');
-  var chips = document.querySelectorAll('.in-steps a'), secs = document.querySelectorAll('.in-step');
-  var DONE = /done|\u5b8c\u4e86/i;
-  function now() {
-    var k = 1;
-    if (conf && conf.open) k = 2;
-    if (bar && +bar.value > 0) k = 3;
-    if (st && DONE.test(st.textContent) && +bar.value >= 100) k = 4;
-    chips.forEach(function (a, i) { if (i === k - 1) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current'); });
-    secs.forEach(function (s, i) { if (i === k - 1) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current'); });
+  var flow = document.querySelector('.in-flow');
+  if (!flow) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var bar = $('bar'), st = $('status'), al = $('alert'), go = $('go'), conf = $('confirm');
+  var chips = flow.querySelectorAll('.in-steps a'), secs = flow.querySelectorAll('.in-step');
+  var DONE = /^(done|listo)/i, k = 1, most = 1, armed = false, N = secs.length;
+  var hero = flow.querySelector('.in-hero'), wb = document.createElement('div');
+  wb.className = 'wz-bar'; wb.innerHTML = '<i></i>'; hero.appendChild(wb);
+  var next1 = flow.querySelector('#connect .wz-next'), next2 = flow.querySelector('#backup .wz-next');
+  if (!navigator.requestMIDIAccess) { flow.querySelector('.wz-nomidi').hidden = false; next1.disabled = true; }
+  $('wz-bak').addEventListener('change', function () { next2.disabled = !this.checked; });
+  var ok = $('wz-ok');
+  function gate() { go.disabled = !ok.checked || go.dataset.ready !== '1'; }
+  new MutationObserver(function () {     /* (the installer enables Install once its package is loaded) */
+    if (go.disabled && !ok.checked) return;
+    if (!go.disabled) go.dataset.ready = '1';
+    gate();
+  }).observe(go, {attributes: true, attributeFilter: ['disabled']});
+  ok.addEventListener('change', gate);
+  if (!go.disabled) go.dataset.ready = '1';
+  gate();
+  var mb = $('mboot'), boot = flow.querySelector('.wz-boot');
+  if (mb && boot) mb.addEventListener('change', function () { boot.hidden = !mb.checked; });
+  /* the installer's confirmation: answered by the steps (armed by Install), else shown in place */
+  if (conf) {
+    var modal = conf.showModal.bind(conf);
+    conf.showModal = function () {
+      if (armed) {
+        armed = false;
+        $('bakok').checked = true;
+        conf.returnValue = 'go';
+        setTimeout(function () { conf.dispatchEvent(new Event('close')); }, 0);
+        goTo(4, true);
+        return;
+      }
+      var at = document.activeElement && document.activeElement.closest('section');
+      if (at) { at.appendChild(conf); conf.classList.add('wz-inline'); conf.show(); conf.scrollIntoView({block: 'center'}); }
+      else modal();
+    };
   }
-  now();
-  setInterval(now, 400);
+  go.addEventListener('click', function () { armed = true; }, true);
+  function writing() { return bar && +bar.value > 0 && +bar.value < 100; }
+  function goTo(n, focus) {
+    k = Math.max(1, Math.min(N, n)); most = Math.max(most, k);
+    secs.forEach(function (s, i) {
+      var on = i === k - 1;
+      s.classList.toggle('on', on);
+      if (on) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
+    });
+    chips.forEach(function (a, i) {
+      if (i === k - 1) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+      a.classList.toggle('wz-done', i < k - 1);
+      if (i + 1 > most || i + 1 >= 4 || writing() || k >= 4) a.setAttribute('aria-disabled', 'true');
+      else a.removeAttribute('aria-disabled');
+    });
+    wb.firstChild.style.width = (k * 100 / N) + '%';
+    if (focus) { var h = secs[k - 1].querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
+      scrollTo({top: 0, behavior: 'smooth'}); }
+  }
+  window.nwWizard = goTo;
+  flow.addEventListener('click', function (e) {
+    var b = e.target.closest('.wz-next, .wz-back');
+    if (b && b.tagName === 'BUTTON' && !b.disabled) {
+      var to = b.classList.contains('wz-next') ? k + 1 : k === 4 ? 3 : k - 1;
+      goTo(to, true); return;
+    }
+    var c = e.target.closest('.in-steps a');
+    if (c) { e.preventDefault(); if (!c.hasAttribute('aria-disabled')) goTo(Array.prototype.indexOf.call(chips, c) + 1, true); }
+  });
+  goTo(1);
+  var retry = flow.querySelector('.wz-retry');
+  setInterval(function () {                /* (what the installer is doing: the step it belongs to) */
+    if (writing() && k < 4) goTo(4, true);
+    if (st && DONE.test(st.textContent) && bar && +bar.value >= 100 && k !== N) goTo(N, true);
+    retry.hidden = !(k === 4 && al && al.textContent && !writing());
+    flow.querySelectorAll('#install .wz-back').forEach(function (b) { b.disabled = writing(); });
+  }, 300);
 });
 </script>"""
 
@@ -575,11 +782,9 @@ addEventListener('DOMContentLoaded', function () {
         if (v >= 100) clearInterval(timer);
       }, 120);
     }
-    var sec = document.getElementById(S[k][0]);
-    if (still) {                         /* (a stage alone under the title, for a picture of it) */
+    if (window.nwWizard) window.nwWizard([1, 2, 4, 5, 4][k]);   /* (the wizard on that stage's step) */
+    if (still)                           /* (a stage alone under the title, for a picture of it) */
       document.body.classList.add('in-only');
-      document.querySelectorAll('.in-step, .in-more').forEach(function (x) { x.hidden = x !== sec; });
-    } else if (sec) sec.scrollIntoView({behavior: 'smooth', block: 'start'});
     lab.textContent = ['Connect', 'Back up', 'Install', 'Done', 'An error'][k];
   }
   var box = document.createElement('div');
@@ -777,7 +982,7 @@ def look(f, site, base, backup, version=""):
     if kind in DOCS:
         html = srcsets(docnav(html), f)
     if kind == "installer" and f.parent.name == "installer":   # (the current one; the kept dev ones as they were)
-        html = installer_flow(html, version)
+        html = wz_text(installer_flow(html, version))
     if kind == "emulator" and 'class="em-hero"' not in html:   # (a title over the panel, as the site's pages have)
         html = html.replace("<main>", '<main><div class="em-hero"><div class="kicker"><b>●</b> Version ' + version
                             + '</div><h1>Emulator</h1><p class="lead">nullwave fm1 running in the browser: the same '

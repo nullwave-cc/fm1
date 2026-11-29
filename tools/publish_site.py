@@ -142,9 +142,9 @@ RECONNECT = [
     ('noreturn: "The FM-1 did not come back. Power-cycle it."',
      'noreturn: "The FM-1 did not answer after the update. If its screen shows nullwave, it is installed: reload this '
      'page to check. Otherwise power-cycle it."', 1),
-    ('noreturn: "FM-1 が戻ってきません。電源を入れ直してください。"',
-     'noreturn: "アップデート後、FM-1 が応答しませんでした。画面に nullwave と表示されていればインストールは完了しています。'
-     'このページを再読み込みして確認してください。そうでなければ電源を入れ直してください。"', 1),
+    ('noreturn: "El FM-1 no volvió. Apágalo y vuelve a encenderlo."',
+     'noreturn: "El FM-1 no respondió tras la actualización. Si su pantalla muestra nullwave, está instalado: recarga '
+     'esta página para comprobarlo. Si no, apágalo y vuelve a encenderlo."', 1),
 ]
 
 

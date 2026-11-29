@@ -2230,8 +2230,7 @@ static void song_start(void)             /* the song in RAM to the synth, from i
     uint32_t ch, i;
     seq_stop();
     rec = REC_OFF;
-    synth_all_off();                     /* (nothing of the last song left sounding; the voices' budget afresh) */
-    synth_budget_reset();
+    synth_all_off();                     /* (nothing of the last song left sounding) */
     for (i = 0; i < FX_N; i++)
         synth_fx_set(i, song.fx[i]);
     for (i = 0; i < MST_N; i++)

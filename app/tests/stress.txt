@@ -242,7 +242,6 @@ midi 94 47 64
 wait 20
 wait 300
 expect render_permille <1000
-expect prof 1
 midi 95 24 64
 wait 125
 midi 95 2A 64
@@ -276,7 +275,6 @@ wait 125
 midi 95 2A 64
 wait 125
 expect render_permille <1000
-expect prof 1
 expect budget_used <471
 expect load_est <68
 expect overloads 0

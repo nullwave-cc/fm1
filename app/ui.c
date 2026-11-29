@@ -21,7 +21,7 @@ enum { PG_HOME, PG_ENV, PG_FX, PG_FILTER, PG_DELAY, PG_REVERB, PG_KEY, PG_KEY2, 
        PG_FM_OP, PG_FM_ENV, PG_FM_OP2, PG_LANES, PG_LANES2, PG_ARP, PG_ARP2, PG_TEXTURE, PG_TEXTURE2,
        PG_PRESETS, PG_USER, PG_TOOLS, PG_M_AUDIO, PG_M_SEQ, PG_NOTES, PG_DGRID, PG_PITCH,
        PG_NAME, PG_M_SCREEN2, PG_ENV2, PG_MOD1, PG_MOD2, PG_MOD3, PG_MOD4, PG_M_SYSTEM2, PG_EDITOR,
-       PG_LFOX, PG_LFOB, PG_LFOB2, PG_LFOB3, PG_MOD5, PG_MOD6, PG_MOD7, PG_MOD8, PG_ENV2X, PG_M_SYSTEM3, PG_MOTION, PG_LFOP, PG_LFOBP, PG_M_SYSTEM4, NPG };   /* LFO 1's more, LFO 2,
+       PG_LFOX, PG_LFOB, PG_LFOB2, PG_LFOB3, PG_MOD5, PG_MOD6, PG_MOD7, PG_MOD8, PG_ENV2X, PG_M_SYSTEM3, PG_MOTION, PG_LFOP, PG_LFOBP, NPG };   /* LFO 1's more, LFO 2,
                                                                                                 * slots 5..8, ENV 2's */   /* ENV 2, the mod slots */   /* NAME: SHIFT + SAVE, the channel's name */                        /* HOME held: the menu */
 /* the page groups that are no button's own: nullwave's settings, the menu */
 enum { G_CONF = NB, G_MENU, G_LFOADV, NGROUP };   /* G_LFOADV: the LFOs' ADVANCED pages (LFO held + SELECT) */
@@ -55,8 +55,7 @@ enum {
     KN_NSEL, KN_NPITCH, KN_NMOVE, KN_NLEN, KN_DLANE, KN_DSTEP, KN_DHIT, KN_DVEL,
     KN_NMCUR, KN_NMCHR, KN_NMPRE, KN_NMCLR,
     KN_HOMEVIEW, KN_AUTOLOOP, KN_FACTORY, KN_BATT, KN_ED0, KN_ED1, KN_ED2, KN_ED3, KN_EDENTER,
-    KN_STALL, KN_PEAK, KN_STKIRQ, KN_STKMAIN, KN_UIDRAW, KN_LFOFPS, KN_HPSAFE, KN_KEYREAD, KN_KLRAW, KN_KLLIT, KN_KLCORR,
-    KN_BENCH,
+    KN_STALL, KN_PEAK, KN_HPSAFE, KN_KEYREAD,
     KN_L1TO, KN_L1AMT, KN_L2TO, KN_L2AMT, KN_L1STYLE, KN_L1SPEED, KN_L2STYLE, KN_L2SPEED,
     KN_MOLANE, KN_MOON, KN_MOGLIDE, KN_MOCLEAR,   /* SEQ > MOTION: the pattern's recorded knob moves */   /* LFO, LFO 2: where it goes and how far, on its own page */                   /* SETTINGS SYSTEM 2: the diagnostics (app.c dg) */             /* SETTINGS SCREEN 2: MAIN's view at power-on; REC shows LOOP */   /* NAME: the cursor, its character, a ready name, clear */
     KN_N
@@ -72,7 +71,7 @@ static const char *const PAGE_TITLE[NPG] = {"MAIN", "ENV", "FX", "FILTER", "DELA
                                             "TOOLS", "AUDIO", "SEQ", "NOTES", "DRUMS", "PITCH", "NAME", "SCREEN 2", "ENV 2", "MOD 1", "MOD 2", "MOD 3", "MOD 4", "SYSTEM 2", "EDITOR",
                                             "LFO MORE", "LFO 2", "LFO 2 SHAPE", "LFO 2 MORE", "MOD 5", "MOD 6", "MOD 7",
                                             "MOD 8", "ENV 2 MORE", "SYSTEM 3", "MOTION",
-                                            "LFO VOICE", "LFO 2 VOICE", "SYSTEM 4"};
+                                            "LFO VOICE", "LFO 2 VOICE"};
 static const uint16_t PAGE_KN[NPG][4] = {
     [PG_HOME] = {KN_SWING, KN_LEVEL, KN_BARS, KN_SP + SP_PAN},
     [PG_ENV] = {KN_SP + SP_ATK, KN_SP + SP_DEC, KN_SP + SP_SUS, KN_SP + SP_REL},
@@ -144,8 +143,7 @@ static const uint16_t PAGE_KN[NPG][4] = {
     [PG_M_LIGHTS] = {KN_LIGHTS, KN_SCALEKEYS, KN_NONE, KN_NONE},
     [PG_M_SYSTEM] = {KN_ABOUT, KN_AUTOSAVE, KN_CPU, KN_BATT},
     [PG_M_SYSTEM2] = {KN_FACTORY, KN_EDENTER, KN_STALL, KN_PEAK},
-    [PG_M_SYSTEM3] = {KN_STKIRQ, KN_STKMAIN, KN_UIDRAW, KN_BENCH},   /* (LFO FPS: the companion's diagnostics) */
-    [PG_M_SYSTEM4] = {KN_KEYREAD, KN_KLRAW, KN_KLLIT, KN_KLCORR},   /* KEY READ, and the held key's reading */
+    [PG_M_SYSTEM3] = {KN_KEYREAD, KN_NONE, KN_NONE, KN_NONE},   /* KEY READ */
     [PG_MOTION] = {KN_MOLANE, KN_MOON, KN_MOGLIDE, KN_MOCLEAR},
     [PG_LFOP] = {KN_SP + SP_LFO_VOICE, KN_SP + SP_LFO_RANGE, KN_NONE, KN_NONE},   /* VOICE */
     [PG_LFOBP] = {KN_SP + SP_L2_VOICE, KN_NONE, KN_NONE, KN_NONE},
@@ -175,7 +173,7 @@ static const int8_t GROUP[NGROUP][GMAX] = {
     [G_CONF] = {-1},
     /* SETTINGS (HOME held, SHIFT + GLO): the FM-1's own, each once, in groups of pages */
     /* (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM, then MIDI, KEYS, BLUETOOTH) */
-    [G_MENU] = {PG_M_SCREEN, PG_M_SCREEN2, PG_M_LIGHTS, PG_M_AUDIO, PG_M_SEQ, PG_M_SYSTEM, PG_M_SYSTEM2, PG_M_SYSTEM3, PG_M_SYSTEM4, PG_MIDI, PG_MIDI56, PG_MIDI2, PG_MIDI3,
+    [G_MENU] = {PG_M_SCREEN, PG_M_SCREEN2, PG_M_LIGHTS, PG_M_AUDIO, PG_M_SEQ, PG_M_SYSTEM, PG_M_SYSTEM2, PG_M_SYSTEM3, PG_MIDI, PG_MIDI56, PG_MIDI2, PG_MIDI3,
                 PG_C_KEYS, PG_C_BT, -1},
 };
 static const char *set_group(uint32_t pg)   /* a SETTINGS page's group */
@@ -868,7 +866,7 @@ static const char *kn_label(uint32_t id)
         [KN_ULOAD] = "LOAD", [KN_UERASE] = "ERASE", [KN_USAVE] = "SAVE", [KN_CLRSQ] = "CLRSQ", [KN_INIT] = "INIT",
         [KN_NMCUR] = "CURSOR", [KN_NMCHR] = "CHAR", [KN_NMPRE] = "NAME", [KN_NMCLR] = "CLEAR",
         [KN_HOMEVIEW] = "HOME", [KN_AUTOLOOP] = "AUTOLP", [KN_FACTORY] = "RESET", [KN_BATT] = "BATTERY", [KN_EDENTER] = "EDITOR",
-        [KN_STALL] = "STALL", [KN_PEAK] = "PEAK", [KN_STKIRQ] = "IRQ", [KN_STKMAIN] = "MAIN", [KN_UIDRAW] = "DRAW", [KN_LFOFPS] = "LFO FPS", [KN_HPSAFE] = "HP SAFE", [KN_KEYREAD] = "KEY READ", [KN_KLRAW] = "RAW", [KN_KLLIT] = "LIT", [KN_KLCORR] = "READ", [KN_BENCH] = "BENCH", [KN_L1TO] = "DEST", [KN_L1AMT] = "DEPTH",
+        [KN_STALL] = "STALL", [KN_PEAK] = "PEAK", [KN_HPSAFE] = "HP SAFE", [KN_KEYREAD] = "KEY READ", [KN_L1TO] = "DEST", [KN_L1AMT] = "DEPTH",
         [KN_L2TO] = "DEST", [KN_L2AMT] = "DEPTH", [KN_L1STYLE] = "PRESET", [KN_L1SPEED] = "RATE",
         [KN_L2STYLE] = "PRESET", [KN_L2SPEED] = "RATE",
         [KN_MOLANE] = "LANE", [KN_MOON] = "ON", [KN_MOGLIDE] = "GLIDE", [KN_MOCLEAR] = "CLEAR",
@@ -1470,66 +1468,12 @@ static uint32_t kn_value(uint32_t id, char *out)
             v = prefs.key_read;
             hi = 1;
             break;
-        case KN_KLRAW: case KN_KLLIT: case KN_KLCORR: {   /* the held key's last reading: raw, its column's LEDs lit,
-                                          * corrected (a key held: its number; none: -) */
-            touch_kl_t kv;
-            touch_kl_view(&kv);
-            if (!touch_down(kv.key)) {
-                copy_text(out, "-", 8);
-                return 0;
-            }
-            if (id == KN_KLLIT) {
-                int_text(kv.nlit, out);
-                text_cat(out, kv.dark ? " DARK" : " LIT");
-            } else
-                int_text(id == KN_KLRAW ? kv.raw : kv.corr, out);
-            return 0;
-        }
         case KN_HPSAFE: {                /* HEADPHONE SAFE: AUTO (with headphones in), ON, OFF */
             static const char *const N[3] = {"AUTO", "ON", "OFF"};
             copy_text(out, N[prefs.hp_safe % 3u], 8);
             v = prefs.hp_safe;
             hi = 2;
             break;
-        }
-        case KN_UIDRAW:                  /* a frame's drawing, ms (averaged), and the frames a second */
-            int_text((int32_t)(ui.draw_us / 1000u), out);
-            text_cat(out, ".");
-            int_cat(out, (int32_t)(ui.draw_us / 100u % 10u));
-            text_cat(out, "MS");
-            return 0;
-        case KN_LFOFPS:                  /* the LFO picture's redraws a second, the last whole second it was on (-: not
-                                          * yet shown) */
-            if (ui.lfo_fps)
-                int_text(ui.lfo_fps, out);
-            else
-                copy_text(out, "-", 8);
-            return 0;
-        case KN_STKIRQ: case KN_STKMAIN: {   /* the stack's deepest use, % of its size (-: not measured) */
-            int k = id == KN_STKIRQ ? PLAT_STK_IRQ : PLAT_STK_MAIN;
-            int32_t u = nw_stack_used(k);
-            if (u < 0) {
-                copy_text(out, "-", 8);
-                return 0;
-            }
-            int_text((u * 100 + nw_stack_size(k) - 1) / nw_stack_size(k), out);
-            text_cat(out, "%");
-            return 0;
-        }
-        case KN_BENCH: {                 /* the benchmark: TURN (never run), its seconds while it runs, PASS / FAIL and
-                                          * its slowest block */
-            uint32_t st = synth_bench(0);
-            if (st == 0u)
-                copy_text(out, "TURN", 8);
-            else if (st == 1u) {
-                int_text((int32_t)synth_bench(3), out);
-                text_cat(out, "S");
-            } else {
-                copy_text(out, st == 2u ? "OK " : "BAD ", 8);
-                int_cat(out, (int32_t)((synth_bench(1) + 5u) / 10u));
-                text_cat(out, "%");
-            }
-            return 0;
         }
         case KN_PEAK:                    /* the render's longest, % of its block; the late blocks */
             int_text((int32_t)((dg.peak_pm + 5u) / 10u), out);
@@ -2183,63 +2127,11 @@ static void kn_turn(uint32_t id, int32_t e)
         app_say("KEY READ", prefs.key_read ? "BLANK: LIGHTS OFF TO READ" : "COMPENSATE: LIGHTS STAY ON");
         ui.msg_until = plat_ms() + 3000u;
         break;
-    case KN_KLRAW: case KN_KLLIT: case KN_KLCORR: {   /* said in full */
-        static char a[24], b[24];
-        touch_kl_t kv;
-        touch_kl_view(&kv);
-        copy_text(a, "KEY ", 24);
-        int_cat(a, (int32_t)kv.key + 1);
-        text_cat(a, kv.driven ? " DRIVEN " : " PULLED ");
-        int_cat(a, kv.nlit);
-        text_cat(a, " LIT");
-        copy_text(b, "RAW ", 24);
-        int_cat(b, kv.raw);
-        text_cat(b, " READ ");
-        int_cat(b, kv.corr);
-        app_say(a, b);
-        ui.msg_until = plat_ms() + 4000u;
-        break;
-    }
     case KN_HPSAFE:
         prefs.hp_safe = (uint8_t)clamp((int32_t)prefs.hp_safe + s, 0, 2);
         app_mark();
         app_say("HEADPHONE SAFE", prefs.hp_safe == 1u ? "ON: OUTPUT KEPT QUIET" : prefs.hp_safe == 2u ? "OFF"
                                                                                    : "AUTO: WITH HEADPHONES IN");
-        ui.msg_until = plat_ms() + 3000u;
-        break;
-    case KN_UIDRAW: case KN_LFOFPS: {   /* said in full */
-        static char a[24], b[24];
-        copy_text(a, "DRAW ", 24);
-        int_cat(a, (int32_t)(ui.draw_us / 100u));
-        text_cat(a, "/10 MS");
-        copy_text(b, "FRAME ", 24);
-        int_cat(b, (int32_t)(ui.frame_us / 1000u));
-        text_cat(b, "MS LFO ");
-        int_cat(b, ui.lfo_fps);
-        text_cat(b, "/S");
-        app_say(a, b);
-        ui.msg_until = plat_ms() + 4000u;
-        break;
-    }
-    case KN_STKIRQ: case KN_STKMAIN: {   /* the bytes: the deepest use of its size */
-        static char a[24], b[24];
-        int k = id == KN_STKIRQ ? PLAT_STK_IRQ : PLAT_STK_MAIN;
-        int32_t u = nw_stack_used(k);
-        copy_text(a, k == PLAT_STK_IRQ ? "IRQ STACK" : "MAIN STACK", 24);
-        if (u < 0)
-            copy_text(b, "NOT MEASURED", 24);
-        else {
-            int_text(u, b);
-            text_cat(b, " OF ");
-            int_cat(b, nw_stack_size(k));
-        }
-        app_say(a, b);
-        ui.msg_until = plat_ms() + 4000u;
-        break;
-    }
-    case KN_BENCH:                       /* 60 s of every channel busy, silent: the FM-1's own load test */
-        synth_bench_start();
-        app_say("BENCHMARK", "60 S, SILENT");
         ui.msg_until = plat_ms() + 3000u;
         break;
     case KN_PEAK:                        /* all back to 0 */
@@ -4809,7 +4701,6 @@ static const char *set_label(uint32_t id)   /* a setting's name in full, as the 
     case KN_EDENTER: return "EDITOR";
     case KN_STALL: return "STALLS";
     case KN_PEAK: return "RENDER PEAK";
-    case KN_STKIRQ: return "IRQ STACK";
     case KN_L1TO: case KN_L2TO: return "LFO DEST";
     case KN_MOLANE: return "MOTION LANE";
     case KN_MOON: return "LANE ON";
@@ -4818,15 +4709,8 @@ static const char *set_label(uint32_t id)   /* a setting's name in full, as the 
     case KN_L1AMT: case KN_L2AMT: return "LFO DEPTH";
     case KN_L1STYLE: case KN_L2STYLE: return "LFO PRESET";
     case KN_L1SPEED: case KN_L2SPEED: return "LFO RATE";
-    case KN_STKMAIN: return "MAIN STACK";
-    case KN_UIDRAW: return "UI DRAW";
     case KN_HPSAFE: return "HEADPHONE SAFE";
     case KN_KEYREAD: return "KEY READ";
-    case KN_KLRAW: return "KEY RAW";
-    case KN_KLLIT: return "KEY LEDS LIT";
-    case KN_KLCORR: return "KEY READ VALUE";
-    case KN_LFOFPS: return "LFO FPS";
-    case KN_BENCH: return "BENCHMARK";
     case KN_BATT: return "BATTERY";
     case KN_AUTOSAVE: return "AUTOSAVE";
     case KN_ABOUT: return "VERSION";
@@ -5469,7 +5353,6 @@ void app_frame(void)
 {
     uint32_t i, now = plat_ms();
     editor_poll();
-    synth_bench_tick(now);               /* (the benchmark's notes, while it runs) */
     if (factory_step())                  /* (a factory reset under way: nothing else, the ring filling) */
         return;
     {                                    /* a note left on: a voice held whose key is up, nothing else holding it (the

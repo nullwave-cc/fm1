@@ -493,8 +493,9 @@ def main():
     print(f"     the render, host: {off_l / 100:.2f} % / {on_l / 100:.2f} % of real time (the same 24 notes: no "
           f"modulation / both LFOs per note into 8 slots), {more:+.1f} %; x40 as the FM-1's: "
           f"{(on_l - off_l) * 40 / 100:+.1f} % of a block")
-    check(f"both LFOs per note on six channels: the render under 8 % more than unmodulated ({more:+.1f} %)",
-          more < 8.0)
+    fm1 = (on_l - off_l) * 40 / 100
+    check(f"both LFOs per note on six channels: under 3 % of a block more than unmodulated, x40 as the FM-1's "
+          f"({fm1:+.1f} %)", fm1 < 3.0)
 
     print(f"modulation_test: {len(fails)} failed")
     return 1 if fails else 0

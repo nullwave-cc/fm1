@@ -4,7 +4,7 @@
 """Every factory sound's peaks and DC, as the host renders it (never through the speakers): C2, C3, C4 (0.8 s each), the
 chord C4 E4 G4 B4 (1.5 s), a held C3 and its release, on channel 1 at level 100, to WAV. Its peaks under the output
 limiter's ceiling (-1 dBFS), clearly heard, no DC offset. How loud each is, matched by its trim, is tests/loudness_test.py's
-(by loudness, LUFS, since 0.1.4-dev12; --write here is the older RMS matching, kept for reference). Run by
+(by loudness, LUFS, since 0.1.4; --write here is the older RMS matching, kept for reference). Run by
 tests/run_tests.sh.
 
     python3 tests/sound_levels_test.py            check
@@ -28,7 +28,7 @@ import fm1_install as I  # noqa: E402
 
 HOST = ROOT / "app" / "build" / "host" / "nullwave_host"
 FS = 44100
-TARGET, PEAK_MAX, PEAK_STRUCK = -30.0, -12.0, -13.0   # (the output 6 dB under 0.1.4-dev14's)
+TARGET, PEAK_MAX, PEAK_STRUCK = -30.0, -12.0, -13.0   # (the output 6 dB lower from 0.1.4)
 CEILING = -0.9                              # (the output limiter's -1 dBFS, a tenth over for rounding)
 WIN_RMS, DC_MAX = 4.0, 0.002
 STRUCK = {"DRUM", "SLICE", "PHYS"}          # (judged by their peak: a hit, not a held tone)

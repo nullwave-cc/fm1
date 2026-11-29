@@ -1,7 +1,13 @@
 {
-  "what": "A six-channel groovebox. Each channel is a synth or a drum kit, with a sequencer of 1 to 8 bar patterns, loop recording, scenes you launch live, songs, and scales on the keys. Bluetooth MIDI and a web editor.",
+  "what": "A six-channel groovebox for the FM-1: every channel a synth or a drum kit, with FM, analog, physical and grain engines, patterns and loop recording, scenes launched live, songs, and scales and chords on the keys.",
   "author": "nullwave",
-  "kinds": ["groove", "synth", "drums"],
+  "kinds": [
+    "groove"
+  ],
+  "play": "https://nullwave.cc/fm1/emulator/",
   "editor": "https://nullwave.cc/fm1/editor/",
-  "sounds": "CC0: Versilian Studios VSCO-2 CE and VCSL (piano, flute, tenor sax); the drum break is synthesised"
+  "cheat": "https://nullwave.cc/fm1/quick-start/",
+  "image": "app/docs/img/hub-card.png",
+  "color": "#E5202E",
+  "sounds": "CC0: Versilian Studios VSCO-2 Community Edition and VCSL (piano, flute, sax); the rest synthesised"
 }

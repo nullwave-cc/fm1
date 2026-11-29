@@ -404,7 +404,6 @@ static float duck_gain_v(uint32_t ch, float d)   /* (d: the DUCK's envelope for 
 {
     return snd[ch].engine == E_DRUM ? 1.0f : 1.0f - d * (float)mst[MST_DUCK] / 127.0f * 0.85f;
 }
-static float duck_gain(uint32_t ch) { return duck_gain_v(ch, duck_env); }
 
 /* the chorus: two taps, left and right, swaying in opposite phase */
 static inline void chorus_tick(float in, float *l, float *r)

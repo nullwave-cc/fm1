@@ -413,7 +413,7 @@ static const uint8_t DEF_ENG[NCH] = {E_ANALOG, E_FM6, E_SAMPLE, E_WHEEL, E_PHASE
  * coming back up over a few seconds: a much louder sound after a quiet one cannot jump at the ears (sw_gain) */
 static volatile uint8_t sw_new[NCH];
 #define TRIM_SET 1u
-#define TRIM_V2 2u                       /* (rsv[1] bit 1: the trim is the loudness-matched one, 0.1.4-dev12) */
+#define TRIM_V2 2u                       /* (rsv[1] bit 1: the trim is the loudness-matched one, from 0.1.4) */
 static uint8_t factory_trim(uint32_t engine, uint32_t preset)
 {
     return (uint8_t)(engine < 14u && preset < FACTORY_TRIM_MAX ? FACTORY_TRIM[engine][preset] : 0);
@@ -1223,8 +1223,6 @@ __attribute__((noinline)) static int32_t mul_sh8_sat22(int32_t a, int32_t b)
     return v > 0x3FFFFF ? 0x3FFFFF : v < -0x3FFFFF ? -0x3FFFFF : (int32_t)v;
 }
 __attribute__((noinline)) static int32_t mul_sh12(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 12); }
-static inline int32_t sat22(int64_t v) { return v > 0x3FFFFF ? 0x3FFFFF : v < -0x3FFFFF ? -0x3FFFFF : (int32_t)v; }
-static inline int32_t sat32(int64_t v) { return v > 0x3FFFFFFF ? 0x3FFFFFFF : v < -0x3FFFFFFF ? -0x3FFFFFFF : (int32_t)v; }
 static int32_t sound_trim_q8(uint32_t ch)   /* the channel's sound's trim, Q8, from its half decibels (cached) */
 {
     int8_t h = (int8_t)snd[ch].rsv[0];
@@ -1535,23 +1533,20 @@ static int own_state(const engine_t *e)
 {
     return e == &ENG_PHYS || e == &ENG_SAMPLE || e == &ENG_GRAIN || e == &ENG_SLICE || e == &ENG_VOICE;
 }
-/* the voices' cost, all channels together: each engine's voice weighed (in 0.1 % of the FM-1's render time, from
- * the host's measure, x40), their sum kept under a budget. A note that would go over it takes the place of the voice
- * that matters least anywhere (one already let go, the quietest; else the oldest of the heaviest), faded over four
- * blocks; and the budget follows the render's real load (synth_load, from app.c): tighter when a block runs long,
- * back up when it is easy again. So a loop of FM6 chords with effects thins out a little before it can overload */
+/* the voices' cost, all channels together: each engine's voice weighed (in 0.1 % of the FM-1's render time, as
+ * measured on it), their sum kept under a budget. A note that would go over it takes the place of the voice that
+ * matters least (one already let go, the quietest; else its own channel's oldest; else the oldest of the heaviest),
+ * faded over ~4 ms. So a loop of FM6 chords with effects thins out a little before it can overload */
 static int voice_shed(int32_t except_ch, uint32_t except_k, int said);
 static int v_gate_of(uint32_t ch, uint32_t k) { return trk[ch].v[k].gate; }
-/* each engine's voice, as the FM-1 measured it (0.1.4-dev22, tools/fm1probe: the most each engine took in a second
- * with the pool full, over its eight voices), in 0.1 % of the FM-1's time (synth.c ENGINES' order) */
-static const uint8_t ENG_COST[] = {30, 65, 45, 6, 22, 17, 34, 30, 23, 22, 25, 5, 28, 30};   /* (PHASE: 45, its
-                                          * chords measured on the FM-1 at dev31) */
+/* each engine's voice, as the FM-1 measured it (the most each engine took in a second with the pool full, over its
+ * eight voices), in 0.1 % of the FM-1's time (synth.c ENGINES' order) */
+static const uint8_t ENG_COST[] = {30, 65, 45, 6, 22, 17, 34, 30, 23, 22, 25, 5, 28, 30};
 #define VB_DEF 470u                      /* the voices' share, their control counted: 47 %; the rest (measured: the
                                           * effects and the output ~18 %, the channels' set-up ~12 %, the interrupts) keeps
-                                          * the render's slowest block under ~85 % with every channel busy (BENCH) */
+                                          * the render's slowest block under ~85 % with every channel busy */
 #define VB_MIN 160u
-static uint32_t vbudget = VB_DEF, vb_easy, vb_hot;
-static uint32_t wb_ons;                  /* (the notes started in the render running: prf_block's worst render) */
+static uint32_t vb_hot;
 #define VC_CTL 25u                       /* (each voice's control on top of its engine: its envelope, its LFOs, its
                                           * slots, its share of the channel's filter and post; measured: the channels'
                                           * time less their engines', ~2.5 % a voice with the pool full) */
@@ -1639,7 +1634,7 @@ static void voices_budget(uint32_t ch, uint32_t k)   /* a voice starts on ch: ro
             ;
     n = 0;                               /* (the voices' cost, as measured: past the budget, a tail goes, else this
                                           * channel's oldest note, as the pool; never a held note elsewhere) */
-    while (voices_cost() > vbudget && n++ < 6u
+    while (voices_cost() > VB_DEF && n++ < 6u
            && (voice_shed((int32_t)ch, k, 0) || steal_own(ch, k) || voice_shed((int32_t)ch, k, 2)))
         ;                                /* (last: the oldest of the heaviest anywhere, faded, not said: the render
                                           * running late is worse than a long-held note ending) */
@@ -1649,20 +1644,15 @@ static void voices_budget(uint32_t ch, uint32_t k)   /* a voice starts on ch: ro
  * resort, VOICE LIMIT on the screen) */
 void synth_load(uint32_t p)
 {
-    uint32_t used = voices_cost();
-    vbudget = VB_DEF;
-    if (p > 1360u && used > VB_MIN) {
+    if (p > 1360u && voices_cost() > VB_MIN) {
         if (++vb_hot >= 3u) {            /* (three blocks running: not a single slow one) */
             vb_hot = 0;
             voice_shed_one(-1, 0);
         }
     } else
         vb_hot = 0;
-    vb_easy = 0;
 }
-float synth_load_ratio(void) { return 1.0f; }
-uint32_t synth_budget(void) { return vbudget; }
-void synth_budget_reset(void) { vbudget = VB_DEF; vb_easy = 0; }   /* (a song loaded: the budget afresh) */
+uint32_t synth_budget(void) { return VB_DEF; }
 uint32_t synth_budget_used(void) { return voices_cost(); }
 
 static void voice_start(uint32_t ch, uint32_t note, uint32_t vel)
@@ -1683,7 +1673,6 @@ static void voice_start(uint32_t ch, uint32_t note, uint32_t vel)
     v->active = 1;
     shed_q[ch][idx] = 32767;             /* (a voice taken while it faded: its own again) */
     voices_budget(ch, idx);
-    wb_ons++;                            /* (the notes started this render: the worst render's record) */
     v->stage = 1;
     v->age = ++vage;
     {                                    /* RND (the slots' source): a value of its own each note, -1..1 */
@@ -2175,173 +2164,7 @@ float synth_lfo_spread(uint32_t ch, uint32_t which)   /* the host's tests: POLY,
     return hi > lo ? hi - lo : 0.0f;
 }
 #endif
-#ifdef PLAT_HOST                        /* the host: where the render's time goes (expect prof: printed, then cleared) */
-#include <time.h>
-#include <stdio.h>
-static uint64_t prof_ns[8];
-static uint64_t prof_now(void)           /* (ISO C's clock(): the render's own unit has no POSIX clocks on Linux) */
-{
-    return (uint64_t)clock() * (1000000000u / CLOCKS_PER_SEC);
-}
-#define PROF_T(v) uint64_t v = prof_now()
-#define PROF_ADD(i, v) (prof_ns[i] += prof_now() - (v))
-static const char *const PROF_NAME[8] = {"FM6 voices", "other voices", "voice control+mods", "channel filter",
-                                         "channel post (dst/insert/slicer)", "mix", "buses+master", "-"};
-void synth_prof_dump(uint32_t real_ms)
-{
-    uint32_t i;
-    for (i = 0; i < 7u; i++)
-        printf("  prof %-34s %5.2f %% of real time\n", PROF_NAME[i], (double)prof_ns[i] / 1e4 / (double)real_ms);
-    memset(prof_ns, 0, sizeof prof_ns);
-}
-#else
-#define PROF_T(v)
-#define PROF_ADD(i, v)
-#endif
-/* the render's profile, on the FM-1 as on the host (plat_ticks24: 24 a microsecond): where its time goes, by part,
- * summed over a second and then published, per mille of the second's real time (the companion's diagnostics, 0xF03B..,
- * tools/profile_device.py; SETTINGS SYSTEM 5): each engine's voices, the channels' filters, their post (drive, insert,
- * slicer), the channels' control (envelopes, LFOs, mods), the master (the effects, the output stage), the whole
- * synth render; and its slowest block */
 extern uint32_t plat_ticks24(void);
-enum { PRF_FILT = 14, PRF_POST, PRF_CHAN, PRF_MASTER, PRF_SYNTH, PRF_N };
-enum { PRM_EVENTS, PRM_CHAN, PRM_MASTER, PRM_GAP, PRM_N };   /* (the most a render took in each, per mille of its time) */
-static uint32_t prf_acc_c[2][PRF_N], prf_pub[PRF_N + 1 + 1 + PRM_N], prf_t0, prf_peak, prf_frames, prf_ev;
-static uint32_t prm_blk_c[2][PRM_N], prm_max[PRM_N];
-static uint32_t prf_mst[4], prf_mst_pub[4];
-static uint32_t prf_wait, prf_wait_blk, prf_wait_max, prf_wait_pub[2];
-static uint32_t wb_prev[PRF_N], wb_cur[20], wb_pub[20], wb_pm;   /* (the second's slowest render: each part's time in
-                                          * it (the engines', the filter's, the post's, the channels', the master's,
-                                          * per mille of the render's own time, both cores), its voices sounding, those
-                                          * fading out, the notes it started, the most one core spent on channels) */   /* (the first core waiting on the second:
-                                          * over the second, and the most in a render) */
-static uint32_t prf_cc_c[2][2], prf_cc_pub[2];   /* (the channels: their set-up, their voices' loop; each core's) */
-static uint32_t prf_su_c[2][4], prf_su_pub[4], su_seen[2];   /* (the set-up's parts: the track and the engine's block,
-                                          * the slots, the LFOs' parameters, the MONO LFOs and routes) */   /* (the master's stages: delay+reverb, chorus, punch-ins+DUST+DJ, output) */   /* (each core's: the second's added at the block's end) */
-#define prf_acc (prf_acc_c[0])
-#define prm_blk (prm_blk_c[0])
-#define PRF_T(v) uint32_t v = plat_ticks24()
-#define PRF_ADD(i, v) (prf_acc_c[cr][i] += (plat_ticks24() - (v)) & 0xFFFFFFu)   /* (cr: the core in scope) */
-static void bench_block(uint32_t pm);
-__attribute__((noinline)) static void prf_block(uint32_t dt, uint32_t frames)   /* (out of line: its 64-bit products,
-                                          * docs/CPU.md) a render's end: its time, and once a second the publish */
-{
-    uint32_t i, span, bt = frames * 24u * 10000u / 441u, parts = 0;   /* (bt: the render's own time, its frames') */
-    for (i = 0; i < PRF_N; i++) {        /* (the second core's parts, in with the first's; its channels counted
-                                          * as the slower of the two, as they ran side by side) */
-        prf_acc_c[0][i] += prf_acc_c[1][i];
-        prf_acc_c[1][i] = 0;
-    }
-    prm_blk_c[0][PRM_CHAN] = prm_blk_c[0][PRM_CHAN] > prm_blk_c[1][PRM_CHAN] ? prm_blk_c[0][PRM_CHAN] : prm_blk_c[1][PRM_CHAN];
-    {
-        uint32_t w = bt ? prf_wait_blk * 1000u / bt : 0u;
-        prf_wait_max = w > prf_wait_max ? w : prf_wait_max;
-        prf_wait += prf_wait_blk;
-        prf_wait_blk = 0;
-    }
-    for (i = 0; i < PRM_N; i++)
-        prm_blk_c[1][i] = 0;
-    prf_acc[PRF_SYNTH] += dt;
-    {                                    /* (this render's parts; kept if it is the second's slowest so far) */
-        uint32_t pm = bt ? dt * 1000u / bt : 0u, k, ch, nv = 0, nf = 0;
-        if (pm >= wb_pm) {
-            wb_pm = pm;
-            for (k = 0; k < 18u; k++)
-                wb_cur[k] = bt ? (prf_acc[k] - wb_prev[k]) * 1000u / bt : 0u;
-            for (ch = 0; ch < NCH; ch++)
-                for (k = 0; k < NVOICE; k++)
-                    if (trk[ch].v[k].active) {
-                        nv += shed_q[ch][k] == 32767;
-                        nf += shed_q[ch][k] != 32767;
-                    }
-            wb_cur[14] = nv;             /* (in place of FILTER, POST, which the channels' share holds: slots 14..15
-                                          * are the voices; 16 CHANNELS, 17 MASTER; 18 the notes, 19 the most a core
-                                          * spent on channels) */
-            wb_cur[15] = nf;
-            wb_cur[18] = wb_ons;
-            wb_cur[19] = bt ? prm_blk_c[0][PRM_CHAN] * 1000u / bt : 0u;
-        }
-        wb_ons = 0;
-        for (k = 0; k < PRF_N; k++)
-            wb_prev[k] = prf_acc[k];
-    }
-    if (bt && dt * 1000u / bt > prf_peak)
-        prf_peak = dt * 1000u / bt;
-    bench_block(bt ? dt * 1000u / bt : 0u);
-    for (i = 0; i < 14u; i++)            /* (the render less its measured parts: what preempted it, the rest) */
-        parts += 0;
-    prm_blk[PRM_GAP] = dt > prm_blk[PRM_EVENTS] + prm_blk[PRM_CHAN] + prm_blk[PRM_MASTER]
-                     ? dt - prm_blk[PRM_EVENTS] - prm_blk[PRM_CHAN] - prm_blk[PRM_MASTER] : 0u;
-    for (i = 0; i < PRM_N; i++) {
-        uint32_t pm = bt ? prm_blk[i] * 1000u / bt : 0u;
-        if (pm > prm_max[i])
-            prm_max[i] = pm;
-        prm_blk[i] = 0;
-    }
-    prf_frames += frames;
-    (void)parts;
-    if (prf_frames < 44100u)
-        return;
-    span = prf_frames * 80000u / 147u / 1000u;   /* (the second's real time in thousands of ticks: frames x 24e6 /
-                                          * 44100, in 32 bits: no 64-bit multiply, docs/CPU.md) */
-    for (i = 0; i < PRF_N; i++) {
-        prf_pub[i] = span ? prf_acc[i] / span : 0u;
-        prf_acc[i] = 0;
-        wb_prev[i] = 0;
-    }
-    for (i = 0; i < 20u; i++)
-        wb_pub[i] = wb_cur[i];
-    wb_pm = 0;
-    prf_pub[PRF_N] = prf_peak;
-    prf_pub[PRF_N + 1] = span ? prf_ev / span : 0u;
-    for (i = 0; i < 4u; i++) {
-        prf_mst_pub[i] = span ? prf_mst[i] / span : 0u;
-        prf_mst[i] = 0;
-    }
-    for (i = 0; i < 2u; i++) {
-        prf_cc_pub[i] = span ? (prf_cc_c[0][i] + prf_cc_c[1][i]) / span : 0u;
-        prf_cc_c[0][i] = prf_cc_c[1][i] = 0;
-    }
-    for (i = 0; i < 4u; i++) {
-        prf_su_pub[i] = span ? (prf_su_c[0][i] + prf_su_c[1][i]) / span : 0u;
-        prf_su_c[0][i] = prf_su_c[1][i] = 0;
-    }
-    su_seen[0] = su_seen[1] = 0;
-    prf_wait_pub[0] = span ? prf_wait / span : 0u;
-    prf_wait_pub[1] = prf_wait_max;
-    prf_wait = prf_wait_max = 0;
-    prf_ev = 0;
-    for (i = 0; i < PRM_N; i++) {
-        prf_pub[PRF_N + 2 + i] = prm_max[i];
-        prm_max[i] = 0;
-    }
-    prf_peak = 0;
-    prf_frames = 0;
-    (void)prf_t0;
-}
-/* 0..13 engines, 14 filter, 15 post, 16 channels, 17 master, 18 synth, 19 its slowest render, 20 events (the notes,
- * the sequencer's), 21..24 the most a render spent in the events, the channels, the master, and outside them all */
-/* the benchmark (SETTINGS SYSTEM 3, BENCH): 60 s of a loop's worth on every channel, heavy sounds, notes on top, the
- * output silent; the render's slowest block and the late ones counted (here), the notes and the sounds played from
- * the main loop (synth_bench_tick); the channels' own sounds back after */
-static struct { uint8_t on, state; uint32_t t0, step, late, peak; } bn;
-static sound_t bn_snd[NCH];             /* (the channels' own, while the benchmark runs) */
-static synth_mod_t bn_m[NCH] PLAT_POOL;   /* (the pool: the RAM is full) */
-static synth_mod2_t bn_m2[NCH] PLAT_POOL;
-static void bench_block(uint32_t pm)     /* a render's time, per mille of its block (prf_block) */
-{
-    if (!bn.on)
-        return;
-    if (pm > bn.peak)
-        bn.peak = pm;
-    bn.late += pm > 900u;
-}
-uint32_t synth_prf(uint32_t i)
-{
-    return i < PRF_N + 2 + PRM_N ? prf_pub[i] : i >= 30u && i < 34u ? prf_mst_pub[i - 30u]
-         : i >= 34u && i < 36u ? prf_cc_pub[i - 34u] : i >= 36u && i < 40u ? prf_su_pub[i - 36u]
-         : i >= 40u && i < 42u ? prf_wait_pub[i - 40u] : i >= 42u && i < 62u ? wb_pub[i - 42u] : 0u;
-}
 static int32_t cutq[NCH];                /* the newest voice's cutoff modulation, << 8 (the graph view) */
 int32_t synth_cut_mod(uint32_t ch) { return cutq[ch % NCH]; }
 
@@ -2388,7 +2211,6 @@ static int32_t env2_tick(uint32_t ch, uint32_t k, const voice_t *v, const synth_
 
 static void channel_block(uint32_t ch, int32_t *out, sound_t *s, uint32_t cr)   /* cr: the core that runs it */
 {
-    uint32_t tcb0 = plat_ticks24(), tcb1;   /* (the profile: the channel's set-up, then its voices' loop) */
     int32_t *chside = chside_c[cr];
     track_t *t = &trk[ch];
     const engine_t *e;
@@ -2420,7 +2242,6 @@ static void channel_block(uint32_t ch, int32_t *out, sound_t *s, uint32_t cr)   
     int32_t sl_amt[SYN_SLOTS], g1, g2;
     lfopar_t p1, p2;
     float x1 = 0.0f, x2 = 0.0f, e1x, e2x;   /* e1x, e2x: the curves' exponents (once a block) */
-    { uint32_t tq = plat_ticks24(); prf_su_c[cr][0] += (tq - tcb0) & 0xFFFFFFu; tcb0 = tq; }   /* (the set-up's parts) */
     for (k = 0; k < SYN_SLOTS; k++) {
         uint32_t sr, vi, ds;
         int32_t am;
@@ -2445,10 +2266,8 @@ static void channel_block(uint32_t ch, int32_t *out, sound_t *s, uint32_t cr)   
     e2x = smod2[ch].e2_curve ? fm_exp2f((float)smod2[ch].e2_curve / 32.0f) : 1.0f;
     g1 = clamp(32768 + modq[ch][MT_LFO], 0, 65536);
     g2 = clamp(32768 + modq[ch][MT_LFO2], 0, 65536);
-    { uint32_t tq = plat_ticks24(); prf_su_c[cr][1] += (tq - tcb0) & 0xFFFFFFu; tcb0 = tq; }
     lfo_params(ch, 0, s, modq[ch][MT_L1RATE], &p1);
     lfo_params(ch, 1, s, modq[ch][MT_L2RATE], &p2);
-    { uint32_t tq = plat_ticks24(); prf_su_c[cr][2] += (tq - tcb0) & 0xFFFFFFu; tcb0 = tq; }
     {
         uint32_t nv = 0;
         for (k = 0; k < NVOICE; k++)
@@ -2475,12 +2294,8 @@ static void channel_block(uint32_t ch, int32_t *out, sound_t *s, uint32_t cr)   
             lfo_show_hz[ch][1] = lfo[ch][1].done ? 0.0f : p2.hz;
         cm.lfo2_q15 = (int32_t)(x2 * (float)g2 / 32768.0f * 32767.0f);
     }
-    tcb1 = plat_ticks24();
-    prf_su_c[cr][3] += (tcb1 - tcb0) & 0xFFFFFFu;   /* (the MONO LFOs, their routes) */
     vmod_t mv[NVOICE];                   /* (each voice's, worked out before any renders) */
     uint32_t go = 0;
-    prf_cc_c[cr][0] += prf_su_c[cr][0] + prf_su_c[cr][1] + prf_su_c[cr][2] + prf_su_c[cr][3] - su_seen[cr];
-    su_seen[cr] = prf_su_c[cr][0] + prf_su_c[cr][1] + prf_su_c[cr][2] + prf_su_c[cr][3];
     for (k = 0; k < NVOICE; k++) {
         voice_t *v = &t->v[k];
         vmod_t m;
@@ -2618,8 +2433,6 @@ static void channel_block(uint32_t ch, int32_t *out, sound_t *s, uint32_t cr)   
         if (!(go >> k & 1u))
             continue;
         {
-            PROF_T(pr0);
-            PRF_T(rr0);
             if (sp_w && v->side != 64u) {   /* SPRD: the voice on its own, then into the middle and the side */
                 int32_t vb[CTL];         /* (on the stack: each core its own) */
                 int32_t pq = ((int32_t)v->side - 64) * sp_w;   /* (Q13: +-0.67 at full width) */
@@ -2633,15 +2446,10 @@ static void channel_block(uint32_t ch, int32_t *out, sound_t *s, uint32_t cr)   
                 chside_on_c[cr] = 1;
             } else
                 e->render(t, v, out, CTL, &mv[k]);
-            PROF_ADD(run_eng[ch] == 1u ? 0 : 1, pr0);
-            PRF_ADD(run_eng[ch] % 14u, rr0);
             (void)0;
         }
     }
-    prf_cc_c[cr][1] += (plat_ticks24() - tcb1) & 0xFFFFFFu;   /* (the voices' loop: their control and their engines) */
     {
-        PROF_T(pf0);
-        PRF_T(rf0);
         if (sm_cut[ch] == SM_NONE)
             sm_res[ch] = hr_of(ch, s, SP_RES) * 256 / 10;
         glide_ch(ch, 0, &sm_cut[ch], hr_of(ch, s, SP_CUT) * 256 / 10);
@@ -2649,12 +2457,8 @@ static void channel_block(uint32_t ch, int32_t *out, sound_t *s, uint32_t cr)   
         channel_filter(ch, s, out, flt_ic[ch]);
         if (chside_on_c[cr])
             channel_filter(ch, s, chside, flt_is[ch]);   /* (the side through the same filter: its own state) */
-        PROF_ADD(3, pf0);
-        PRF_ADD(PRF_FILT, rf0);
     }
     {
-        PROF_T(pp0);
-        PRF_T(rp0);
         if (chside_on_c[cr] && (s->dst || (s->ins && s->ins_mix) || s->slc)) {   /* (the drive, the insert, the slicer act
                                           * on the middle: the side follows its level through them) */
             uint32_t i;
@@ -2669,8 +2473,6 @@ static void channel_block(uint32_t ch, int32_t *out, sound_t *s, uint32_t cr)   
                 chside[i] = (int32_t)((float)chside[i] * g);
         } else
             channel_post(ch, s, out, cr);
-        PROF_ADD(4, pp0);
-        PRF_ADD(PRF_POST, rp0);
     }
 }
 
@@ -2857,17 +2659,7 @@ static void render_chans(uint32_t mask, uint32_t cr)
                     }
             }
             memset(chb, 0, sizeof chb_c[0]);
-            {
-                PROF_T(pc0);
-                PRF_T(rc0);
-                channel_block(ch, chb, lv, cr);
-                {
-                    uint32_t d = (plat_ticks24() - rc0) & 0xFFFFFFu;
-                    prf_acc_c[cr][PRF_CHAN] += d;
-                    prm_blk_c[cr][PRM_CHAN] += d;
-                }
-                PROF_ADD(2, pc0);        /* (the whole: the parts are taken off it in synth_prof_dump's reading) */
-            }
+            channel_block(ch, chb, lv, cr);
 
             for (i = 0; i < CTL; i++) {
                 int32_t a = chb[i] < 0 ? -chb[i] : chb[i];
@@ -2980,7 +2772,6 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     snap_t0 = synth_ticks();
     render_epoch++;                      /* (the channels' once-a-render values: fx.c lfo_params) */
-    PRF_T(rs0);
     og_floor = 0.01468f * ((float)master_q12 / 1024.0f) * ((float)master_q12 / 1024.0f);   /* (the switch guard's
                                           * floor: -19 LUFS at MASTER half way, the gain 1024, where the sounds are matched) */
     uint32_t q0 = quiet_blocks, a0 = all_blocks;
@@ -2996,13 +2787,7 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     if (freeze_w > 0.0f)                 /* FREEZE: the reverb holds */
         rfb = (int32_t)((float)rfb * (1.0f - freeze_w) + 32600.0f * freeze_w);
-    {
-        PRF_T(re0);
-        events();
-        re0 = (plat_ticks24() - re0) & 0xFFFFFFu;
-        prf_ev += re0;
-        prm_blk[PRM_EVENTS] += re0;
-    }
+    events();
     {
     uint32_t mdone = 0, pnsb = 0, pset = 0, set = 2u;   /* (the master runs a pass behind the channels: the
                                           * channels of a pass on both cores while the first core also runs the master
@@ -3107,14 +2892,10 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             mdone += len;
             continue;
         }
-        PROF_T(pb0);
-        PRF_T(rb0);
         {                                /* the master in stages over the block (each stage a tight loop, in the
                                           * order a sample went through them; each stage's state its own, so the same
                                           * samples), each timed for the profile */
             float fl[CTL], fr[CTL];
-            int32_t fxb[CTL];
-            uint32_t ts = plat_ticks24(), t2;
             for (i = 0; i < len; i++) {  /* the delay and the reverb (their sends), the click */
                 int32_t fx, dl = sdl[i], rv = srv[i];
                 if (echo_w > 0.0f)
@@ -3133,7 +2914,6 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 fl[i] = (float)(mixl[i] + fx) / 65536.0f;
                 fr[i] = (float)(mixr[i] + fx) / 65536.0f;
             }
-            t2 = plat_ticks24(); prf_mst[0] += (t2 - ts) & 0xFFFFFFu; ts = t2;
             for (i = 0; i < len; i++) {  /* the chorus: while something is sent, and its buffer's length after */
                 if (scho[i])
                     cho_hold = CHO_N;
@@ -3148,7 +2928,6 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     fl[i] += tx;
                     fr[i] += tx;
                 }
-            t2 = plat_ticks24(); prf_mst[1] += (t2 - ts) & 0xFFFFFFu; ts = t2;
             if (mst[MST_DUST] > 0 || punch_mask || punch_on || mst[MST_FILT] || !(dj_cur > -0.02f && dj_cur < 0.02f))
                 for (i = 0; i < len; i++) {   /* DUST, the punch-ins (their ring), the DJ filter */
                     dust_tick(&fl[i], &fr[i]);
@@ -3165,7 +2944,6 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     pr_ac++;
                     tp_frac += tick_per_smp;
                 }
-            t2 = plat_ticks24(); prf_mst[2] += (t2 - ts) & 0xFFFFFFu; ts = t2;
             for (i = 0; i < len; i++) {  /* MASTER's gain, the DC blocker, LOWCUT, the limiter, the soft knee */
                 int32_t g = g0 + (((g1 - g0) * (int32_t)i) >> CTL_LOG2);
                 float l = fl[i], r = fr[i], lg, gb = out_gb0 + (out_gb - out_gb0) * (float)i * (1.0f / (float)CTL);
@@ -3195,15 +2973,8 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 lr[2 * (mdone + i)] = clamp(soft_knee((int32_t)(l * lg * 8388607.0f), 7000000), -8388607, 8388607);
                 lr[2 * (mdone + i) + 1] = clamp(soft_knee((int32_t)(r * lg * 8388607.0f), 7000000), -8388607, 8388607);
             }
-            t2 = plat_ticks24(); prf_mst[3] += (t2 - ts) & 0xFFFFFFu;
         }
         out_block(len);
-        PROF_ADD(6, pb0);
-        {
-            uint32_t d = (plat_ticks24() - rb0) & 0xFFFFFFu;
-            prf_acc[PRF_MASTER] += d;
-            prm_blk[PRM_MASTER] += d;
-        }
         gain_q12 = g1;
         mdone += len;
         }
@@ -3214,7 +2985,6 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             wq_run(0u);
 #if FM1B_CPU2
             if (two) {
-                PRF_T(wt0);
                 {
                     uint32_t j;
                     if (plat_cpu2_wait() != 0) {   /* (given up: what is left of the queue here; one core from now
@@ -3233,7 +3003,6 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     for (j = 0; j < nsb; j++)
                         mixed_c[set][j] |= mixed_c[set + 1u][j];
                 }
-                prf_wait_blk += (plat_ticks24() - wt0) & 0xFFFFFFu;
             }
 #endif
             pset = set;
@@ -3254,9 +3023,6 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                                           * picture's dot, synth_lfo_phase_at) */
         uint32_t t = synth_ticks();
         snap_render_tk = t - snap_t0;
-        prf_block((plat_ticks24() - rs0) & 0xFFFFFFu, n);
-        if (bn.on)                       /* (the benchmark: nothing heard) */
-            memset(lr, 0, 2u * n * sizeof lr[0]);
         snap_tk = t;
         snap_n = n;
     }
@@ -3285,98 +3051,3 @@ void synth_init(void)
     all_off = 0;
 }
 
-/* the benchmark's notes (the main loop, ~60 times a second): an eighth-note grid; FM6 TINE EP four-note chords and
- * SUPERSAW three-note chords a half note, PHYS HARP an arpeggio, GRAIN CLOUD PAD two notes a bar, ANALOG a lead line,
- * the DRUM kit's kick, snare and hats: every channel busy, as a loop with a part played over it */
-#define BENCH_MS 60000u
-static void bench_sound(uint32_t ch, uint32_t engine, uint32_t preset)
-{
-    sound_t x;
-    sound_from_preset(&x, engine, preset);
-    factory_mod(ch, &x);
-    sound_put(ch, &x);
-}
-void synth_bench_start(void)
-{
-    uint32_t ch;
-    if (bn.on)
-        return;
-    for (ch = 0; ch < NCH; ch++) {
-        bn_snd[ch] = snd[ch];
-        bn_m[ch] = smod[ch];
-        bn_m2[ch] = smod2[ch];
-    }
-    synth_all_off();
-    bench_sound(0, E_FM6, 0);            /* TINE EP */
-    bench_sound(1, E_SUPER, 0);          /* SUPERSAW */
-    bench_sound(2, E_PHYS, 8);           /* HARP */
-    bench_sound(3, E_GRAIN, 0);          /* CLOUD PAD */
-    bench_sound(4, E_ANALOG, 0);         /* SAW LEAD */
-    bench_sound(5, E_DRUM, 0);           /* the kit */
-    bn.late = bn.peak = bn.step = 0;
-    bn.t0 = 0;
-    bn.state = 1;
-    bn.on = 1;
-}
-static void bench_notes(uint32_t k, int on)   /* step k's notes on (or the last step's off) */
-{
-    static const uint8_t EP[4][4] = {{60, 64, 67, 71}, {57, 60, 64, 67}, {62, 65, 69, 72}, {55, 59, 62, 65}};
-    static const uint8_t ARP[8] = {48, 55, 60, 64, 67, 64, 60, 55};
-    static const uint8_t LEAD[8] = {72, 74, 76, 79, 76, 74, 72, 67};
-    uint32_t i, c = (k / 4u) % 4u;
-    void (*f)(uint32_t, uint32_t, uint32_t) = on ? synth_note_on : 0;
-    if (k % 4u == 0u)
-        for (i = 0; i < 4u; i++)
-            on ? synth_note_on(0, EP[c][i], 96) : synth_note_off(0, EP[(k / 4u + 3u) % 4u][i]);
-    if (k % 4u == 2u)
-        for (i = 0; i < 3u; i++)
-            on ? synth_note_on(1, EP[c][i] - 12u, 90) : synth_note_off(1, EP[(k / 4u + 3u) % 4u][i] - 12u);
-    on ? synth_note_on(2, ARP[k % 8u], 100) : synth_note_off(2, ARP[(k + 7u) % 8u]);
-    if (k % 8u == 0u)
-        for (i = 0; i < 2u; i++)
-            on ? synth_note_on(3, EP[c][i] + 12u, 80) : synth_note_off(3, EP[(k / 4u + 3u) % 4u][i] + 12u);
-    if (k % 2u == 0u)
-        on ? synth_note_on(4, LEAD[(k / 2u) % 8u], 100) : synth_note_off(4, LEAD[(k / 2u + 7u) % 8u]);
-    if (on) {
-        synth_note_on(5, 42, 90);        /* (the hats, each step; the kick and the snare on the beats) */
-        if (k % 4u == 0u)
-            synth_note_on(5, 36, 120);
-        if (k % 4u == 2u)
-            synth_note_on(5, 38, 110);
-    }
-    (void)f;
-}
-void synth_bench_tick(uint32_t now)      /* (the main loop) */
-{
-    uint32_t k, ch;
-    if (!bn.on)
-        return;
-    if (!bn.t0)
-        bn.t0 = now ? now : 1u;          /* (not now | 1: an even now made now - t0 wrap, the run over at once) */
-    if ((int32_t)(now - bn.t0) < 0)
-        now = bn.t0;
-    k = (now - bn.t0) / 125u;             /* (an eighth note at 120 BPM) */
-    while (bn.step <= k && now - bn.t0 < BENCH_MS) {
-        if (bn.step)
-            bench_notes(bn.step, 0);      /* (the notes that end here: the step's own lengths, roughly) */
-        bench_notes(bn.step, 1);
-        bn.step++;
-    }
-    if (now - bn.t0 < BENCH_MS)
-        return;
-    synth_all_off();
-    for (ch = 0; ch < NCH; ch++) {
-        smod[ch] = bn_m[ch];
-        smod2[ch] = bn_m2[ch];
-        sound_put(ch, &bn_snd[ch]);
-    }
-    bn.state = bn.late == 0u && bn.peak < 850u ? 2u : 3u;   /* PASS: no late block, the slowest under 85 % */
-    bn.on = 0;
-}
-/* 0 never run, 1 running, 2 PASS, 3 FAIL; its slowest block (per mille), late blocks, seconds run */
-uint32_t synth_bench(uint32_t i)
-{
-    return i == 0u ? bn.state : i == 1u ? bn.peak : i == 2u ? bn.late
-         : bn.on && bn.t0 && (int32_t)(plat_ms() - bn.t0) > 0 ? (plat_ms() - bn.t0) / 1000u
-         : bn.state >= 2u ? BENCH_MS / 1000u : 0u;
-}

@@ -112,9 +112,6 @@ float synth_lfo_since(uint32_t ch, uint32_t which);
 float synth_lfo_phase_at(uint32_t ch, uint32_t which, int32_t ahead_us, float *since);   /* its phase as heard ahead_us
                                          * from now (and its time since its start) */
 uint32_t synth_audio_latency_us(void);  /* a render's end to its last sample heard */
-void synth_bench_start(void);            /* SETTINGS SYSTEM 3 BENCH: 60 s, silent, every channel busy */
-void synth_bench_tick(uint32_t now_ms);  /* (the main loop: its notes) */
-uint32_t synth_bench(uint32_t i);        /* 0 state (0 none, 1 running, 2 PASS, 3 FAIL), 1 slowest block (per mille), 2 late blocks, 3 seconds */
 uint32_t synth_ticks(void);             /* 24 a microsecond (the host: its simulated time) */   /* seconds since it started (its note's, its phrase's) */
 uint32_t synth_lfo_preview(uint32_t ch, uint32_t which, float *out, uint32_t n, float *span, float *d_end, float *f_end);
 float synth_lfo_phase(uint32_t ch, uint32_t which);   /* its phase now, 0..1 (POLY: the newest note's) */
@@ -214,7 +211,6 @@ int synth_audible(uint32_t ch);
 void synth_shed(void);
 void synth_load(uint32_t p);             /* the render's load, x16 permille: the voices' budget follows it */
 uint32_t synth_budget(void);
-void synth_budget_reset(void);
 void synth_protect(uint32_t ch, uint32_t note, int on);   /* a note held on purpose (a drone, HOLD): shed last */
 uint32_t synth_budget_used(void);
 uint32_t synth_budget_sheds(void);

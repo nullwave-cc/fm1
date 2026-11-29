@@ -1,6 +1,7 @@
 [submodule "base"]
 	path = base
-	url = https://github.com/charlesvestal/fm1-base
+	url = https://github.com/nullwave-cc/fm1-base
+	branch = nullwave
 [submodule "engines/felucca"]
 	path = engines/felucca
 	url = https://github.com/hugelton/Felucca-Engines

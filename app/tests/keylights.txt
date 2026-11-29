@@ -1,4 +1,4 @@
-# KEY READ (base lib/touch.c, the app's SETTINGS SYSTEM 4): a held key's column stays lit while it is read (COMPENSATE),
+# KEY READ (base lib/touch.c, the app's SETTINGS SYSTEM 3): a held key's column stays lit while it is read (COMPENSATE),
 # the LEDs' pull on its reading learned and taken off; BLANK reads it dark, as before. The host's model lifts a reading
 # 40 counts (pulled) or 22 (driven) for each LED lit in its column (keys 21..27, the top row, are read another way: no
 # pull to correct, only their column's darkness checked). Run by tests/run_tests.sh:

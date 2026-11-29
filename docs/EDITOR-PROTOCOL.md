@@ -120,7 +120,7 @@ VOICE, DELAY, SLEW and RANGE beside it; LFO 2 has the same, but reaches its targ
 - WAVE: 0 SINE, 1 TRI, 2 SAW, 3 SQUARE, 4 S&H (sample and hold), 5 S&G (sample and glide: a smooth random),
   6 SAW DN (falling ramp), 7 DRIFT (a slow random walk).
 - SYNC: 0 OFF (RATE), 1 4/1, 2 2/1, 3 1/1, 4 1/2, 5 1/4, 6 1/8, 7 1/8T, 8 1/16, 9 1/16T, 10 1/32, 11 1/2.,
-  12 1/4., 13 1/8., 14 1/16., 15 1/2T, 16 1/4T, 17 1/32T, and from 0.1.4-dev9 18 4/1., 19 4/1T, 20 2/1., 21 2/1T,
+  12 1/4., 13 1/8., 14 1/16., 15 1/2T, 16 1/4T, 17 1/32T, and from 0.1.4 18 4/1., 19 4/1T, 20 2/1., 21 2/1T,
   22 1/1., 23 1/1T, 24 1/32., 25 1/64, 26 1/64., 27 1/64T (. dotted, T triplet; 4/1, 2/1, 1/1 were labelled 4BAR,
   2BAR, 1BAR before): a cycle of that note length at the song's tempo. The values keep their numbers; the FM-1's knob
   goes through them slow to fast (4/1., 4/1, 4/1T, 2/1. … 1/64T). An older firmware reads 18..27 as out of range.
@@ -128,7 +128,7 @@ VOICE, DELAY, SLEW and RANGE beside it; LFO 2 has the same, but reaches its targ
   end).
 - POLARITY: 0 BI (up and down), 1 UNI (only upwards).
 - VOICE: 0 MONO (one LFO for the channel), 1 POLY (one a note, each started by its note).
-- The labels are display names; the values and ids are unchanged (0.1.4-dev8 renamed them to the usual synth terms:
+- The labels are display names; the values and ids are unchanged (0.1.4 renamed them to the usual synth terms:
   SIN/SQR/RND/SAW− became SINE/SQUARE/S&G/SAW DN, NOTE/ONCE RETRIG/ONESHOT, BOTH/UP BI/UNI, ALL/EACH MONO/POLY, SMOOTH
   SLEW, PHS PHASE, LFO DEST's FLT CUT, GLD GLIDE, DTUNE DETUNE): an editor that keys on the value reads them the same.
   The values' text 0x62 gives for RATE (Hz, or SYNC), FADE and DELAY (ms or s, OFF), SLEW (its glide's time) and
@@ -197,7 +197,7 @@ and `editor_mod=4`:
 | 130..132 | OCT (−3..3), SEMI (−12..12, `st`), FINE (−50..50, `ct`): the sound's own pitch, group osc |
 | 49, 50 | DTUNE (UNI's detune: 0..127, up to ±50 cents, its square) and SPRD (the voices' stereo spread, 0..127): ids the sound always had, now in the list, group osc |
 
-and from 0.1.4-dev14 (still `editor_mod=4`: a new id only):
+and from 0.1.4 (still `editor_mod=4`: a new id only):
 
 | Ids | |
 |---|---|
@@ -235,12 +235,8 @@ each is kept as the FM-1 keeps it (the song's key with the song, the rest with t
 | 0xF022 | SCENE LAUNCH | clock | 0..2 | when a launched scene starts: BAR, LOOP, NOW |
 | 0xF030..0xF036 | STALLS, STALL MAX (us), FLASH STALLS, RENDER PEAK (per mille of a block), LATE BLOCKS, FLASH WRITES, FLASH MAX (ms) | diag | read only | the diagnostics SETTINGS → SYSTEM 2 shows (STALL, PEAK), since they were last reset there |
 | 0xF037, 0xF038 | IRQ STACK, MAIN STACK (B) | diag | read only | each stack's deepest use since the FM-1 started (of 7936 and 24320 bytes; −1 not measured), SETTINGS → SYSTEM 3 |
-| 0xF03B..0xF054 | T ANALOG .. T SUPER, T FILTER, T POST, T CHANNELS, T MASTER, T SYNTH, T PEAK, CPU, T EVENTS, MAX EVENTS, MAX CHANNELS, MAX MASTER, MAX OUTSIDE (%/10) | diag | read only | from 0.1.4-dev18: the render's profile on the FM-1, each part's time over the last second (each engine's voices, the channels' filters, their post, the channels, the master, the whole render), its slowest block, and the most a block spent in each part (tools/fm1probe) |
-| 0xF055..0xF058 | BENCH (0 none, 1 running, 2 PASS, 3 FAIL), BENCH PEAK (%/10), BENCH LATE, BENCH SECONDS | diag | read only | from 0.1.4-dev24: the benchmark SETTINGS → SYSTEM 3 BENCH runs |
-| 0xF059..0xF062 | T FX LINES, T CHORUS, T PUNCH, T OUTPUT, T CH SETUP, T CH VOICES, T SU TRACK, T SU SLOTS, T SU LFOPAR, T SU LFOS (%/10) | diag | read only | from 0.1.4-dev31: the master's stages over the last second: the delay and the reverb, the chorus (and TEXTURE), DUST + the punch-ins + the DJ filter, the output (MASTER, DC blocker, LOWCUT, the limiter and its measures, the knee); from 0.1.4-dev33 the channels' set-up (their LFOs, slots, glides) and their voices' loop (each voice's control and its engine), and the set-up's parts (the track and the engine's block, the slots, the LFOs' parameters, the MONO LFOs and their routes) |
-| 0xF063, 0xF064 | T WAIT, T MAX WAIT (%/10) | diag | read only | from 0.1.4-dev41: the first core waiting on the second for its share of the channels, over the last second and the most in one render |
-| 0xF065..0xF078 | W ANALOG .. W SUPER (%/10), W VOICES, W FADING, W CHANNELS, W MASTER (%/10), W NOTES, W CORE CH (%/10) | diag | read only | from 0.1.4-dev42: the slowest render of the last second, part by part: each engine's time in it (both cores, per mille of the render's own time), the voices sounding and those fading out at its end, the channels' and the master's time, the notes it started, the most one core spent on channels |
-| 0xF039, 0xF03A | UI DRAW (us), LFO FPS (/s) | diag | read only | from 0.1.4-dev11: a frame's drawing time, averaged over ~16 frames, and the LFO picture's redraws in the last whole second it was on screen, SETTINGS → SYSTEM 3 |
+| 0xF03B | CPU (%/10) | diag | read only | the render's load, its peak falling over ~1.5 s (GLO SYSTEM CPU) |
+| 0xF039, 0xF03A | UI DRAW (us), LFO FPS (/s) | diag | read only | from 0.1.4: a frame's drawing time, averaged over ~16 frames, and the LFO picture's redraws in the last whole second it was on screen, SETTINGS → SYSTEM 3 |
 
 The ids are kept from one release to the next; new ones are added, never renumbered. A watch (0x62 op 5) reports these
 too, when the FM-1's own knobs change them.
@@ -449,7 +445,7 @@ HELLO-FOCUS, FOCUS as SysEx, NAV EXIT).
 
 ## Fine values (0x77)
 
-From 0.1.4-dev9 the continuous values the FM-1 plays most finely (synth.c `FINE_ID`) take tenths of a step: CUT (16),
+From 0.1.4 the continuous values the FM-1 plays most finely (synth.c `FINE_ID`) take tenths of a step: CUT (16),
 RES (17), the engine's own cutoff (ANALOG and SUPER E4, TRIO E5, NOISE E2), LFO 1's RATE (32), PIT, CUT and SHP (39,
 40, 41), ATK, DEC, REL (0, 11, 1), DTUNE (49), FINE (132), LFO 2's RATE (113), MOD 7 and MOD 8's AMT (101, 104) and
 ENV 2's ATK, DEC, REL (77, 78, 80). The FM-1's knobs move them a tenth a detent with OCT− held (FINE). The sound keeps

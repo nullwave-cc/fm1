@@ -414,8 +414,7 @@ nowhere else.
 | SEQ | STEP ADVANCE | DRUM PREVIEW | SCENE LAUNCH (BAR, LOOP, NOW) | REC MODE (OVERDUB / REPLACE) |
 | SYSTEM | VERSION | AUTOSAVE | CPU | BATTERY (%, USB or CHARGING) |
 | SYSTEM 2 | FACTORY RESET (turn it, then hold PLAY 3 s) | EDITOR (turn it: the editor's page, below) | STALL (turn it: the details) | PEAK (turn it: all back to 0) |
-| SYSTEM 3 | IRQ (IRQ STACK: the sound's stack, its deepest use since the start, % of its size; turn it: the bytes) | MAIN (MAIN STACK: the same for the main loop) | **◆** DRAW (UI DRAW: a screen frame's drawing, ms, averaged) | **◆** BENCH (BENCHMARK: turn it and the FM-1 tests itself for 60 s, silent: every channel busy with heavy sounds and notes over them, as a loop with a part played on top; then OK and its slowest block, or BAD if a block ran late. Your sounds come back after. LFO FPS, which was here, is read with the editor's diagnostics now) |
-| SYSTEM 4 | **◆** KEY READ (COMP: a held key's column keeps its lights on while the key is read, the lights' pull on the reading taken off; BLANK: its column dark whenever it is read, as before 0.1.4) | RAW (KEY RAW: the held key's reading as read) | LIT (KEY LEDS LIT: its column's lights lit then, or DARK) | READ (KEY READ VALUE: its reading, the lights' pull taken off) |
+| SYSTEM 3 | **◆** KEY READ (COMP: a held key's column keeps its lights on while the key is read, the lights' pull on the reading taken off; BLANK: its column dark whenever it is read, as before 0.1.4) | | | |
 | MIDI 1/4 | CHANNEL 1 | CHANNEL 2 | CHANNEL 3 | CHANNEL 4 |
 | MIDI 2/4 | CHANNEL 5 | CHANNEL 6 | MIDI IN (NOTES, CLOCK, CH n) | OTHER CH (SEL / OFF) |
 | MIDI 3/4 | MIDI OUT (KEYS / SEQ) | BEND RANGE (1–12) | DRUM MAP (GM / 1-16) | FX CHANNEL |
@@ -741,10 +740,9 @@ keeps the whole FM-1. Putting a song file back from the computer is not there ye
 - **A button's light dims while a key is held.** To read how hard a key is pressed (its velocity and pressure), the
   FM-1 measures it through the column of lights it shares with some buttons (key 17 with HOME and REC, key 15 with
   SAVE, and so on). The column's lights used to go dark while a held key was read, so its button looked dimmer. Now they
-  stay on (SETTINGS → SYSTEM 4, KEY READ: COMP) and the FM-1 takes their pull off the reading, learned as you play from
+  stay on (SETTINGS → SYSTEM 3, KEY READ: COMP) and the FM-1 takes their pull off the reading, learned as you play from
   a dark reading now and then; the start of a press (its velocity) and its release are still read dark. If velocity or
-  pressure ever feel different, set KEY READ to BLANK (the old way). SYSTEM 4 shows a held key's reading raw and
-  corrected, so you can compare a key with its column's light on and off.
+  pressure ever feel different, set KEY READ to BLANK (the old way).
 - **A sound from the editor or a pack is louder or quieter than the factory ones.** Each sound carries its level
   trim (**TRIM**, in the editor; the FM-1 keeps it with the sound in a song or a user slot). The factory sounds' are
   matched by loudness; the packs' (Ochre, Gunmetal, Parallax) carry theirs from soundbank 1.2.0, matched the same way.
