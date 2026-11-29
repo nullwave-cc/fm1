@@ -1,6 +1,6 @@
 # nullwave's build settings (tools/build.py)
 name = "nullwave"              # APP_NAME is in app.h; this names the build's files
-id_prefix = "FM-1_60"          # package identity (each firmware its own): dev FM-1_6000, releases FM-1_60XXYYZZ
+id_prefix = "FM-1_248"         # package identity, its own on The Firmware Hub: dev FM-1_24800, releases FM-1_248XXYYZZ
 usb_manufacturer = "nullwave"   # the USB names: the computer lists "FM-1" by nullwave (its MIDI device and port)
 usb_product = "FM-1"
 usb_serial = true              # a serial number from the chip's ID: a computer knows this FM-1 whichever port it is in,
