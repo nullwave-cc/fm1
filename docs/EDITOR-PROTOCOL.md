@@ -367,6 +367,45 @@ Readers skip ids and keys they don't know. To send a JSON preset, the editor tur
 the engine by its index, each param as an id/value pair, then each mod as the ids of slot n's SRC, DEST, AMT and
 VIA. LFO 2's values and the curves are params like the others.
 
+## The FM-1 sounds standard: nullwave's native block
+
+Sound packs and single sounds travel as files of the [FM-1 sounds standard](https://github.com/nullwave-cc/fm1-sounds-standard)
+(`.fm1sound.json`, `.fm1pack`), which any FM-1 firmware can read. nullwave's id there is `nullwave`. The editor turns
+a preset into a sound and back (`src/protocol/fm1sound.ts` in the editor); the FM-1 itself still takes the device
+format above, so it reports no `fm1sound` capability.
+
+A sound written by the editor carries, under `native.nullwave`:
+
+```json
+"nullwave": {
+  "version": "0.1.5",
+  "preset": 1,
+  "name": "SAND DERVISH",
+  "engine": "FM6",
+  "category": "lead",
+  "slot": 7,
+  "params": { "osc": { "ALG": 0, "FB": 7, "VCE": 2 }, "filter": { "CUT": 80 }, "env": { "ATK": 0, "E2 ATK": 10 } },
+  "ids": { "osc/ALG": 3, "osc/FB": 4, "osc/VCE": 14, "filter/CUT": 16, "env/ATK": 0, "env/E2 ATK": 77 },
+  "mods": [{ "src": "LFO", "dst": "CUT", "amt": 30 }],
+  "fm6": "<base64>"
+}
+```
+
+- **version:** the firmware whose parameter list named the values. **preset:** the JSON preset's version (1).
+- **name, engine, mods, fm6:** as in the JSON preset above. **category:** the pack's own (`motion` too, which the
+  standard's categories file under `arp`). **slot:** the sound's user slot in a soundbank pack, 1..32.
+- **params:** each value under its group and name, as 0x62 lists them for that engine. ENV 2's are named `E2 ATK` ..
+  `E2 REL`; a name a group already has gets ` 2` (ANALOG's and SUPER's own `CUT` and `RES` come first, the channel
+  filter's are `CUT 2` and `RES 2`). The values 0x62 does not list (the insert, the slicer, the arpeggiator, GLMOD,
+  PRIO, ALLOC, MUTE) go in the groups `insert`, `slicer`, `arp` and `osc` under synth.c's names.
+- **ids:** each value's id, `group/name` to the id of the table above, so the sound goes back to the very same
+  preset. A reader that finds no id for a name looks it up by group and name.
+
+Beside it the editor writes the standard's other layers: for FM6, its patch as a DX7 single voice (`classic`, the
+macros ALG, FB and MLVL baked in), and a `portable` description of what maps clearly (the wave of ANALOG and SUPER,
+their filter and the channel's, the volume envelope, LFO 1, velocity, the sends, the pan, the sound's pitch). A sound
+read without a nullwave block plays from `classic` (FM6, the voice as its own patch) or `portable` (ANALOG).
+
 ## The firmware's path
 
 1. The editor writes `preset`: begin (size, CRC-32), data (512 bytes at a time), commit. This is fm1-base's companion,

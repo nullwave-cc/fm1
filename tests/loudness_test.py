@@ -15,8 +15,9 @@ velocity 100 (0.6 s each), then the chord C4 E4 G4 (1.5 s), then C3 at velocity 
 
     python3 tests/loudness_test.py               check (the factory sounds within TOL of TARGET)
     python3 tests/loudness_test.py --write       measure, then write the trims (app/factory_levels.h) from it
-    python3 tests/loudness_test.py --packs DIR   also measure the sound packs under DIR (their sounds.json, each sound sent
-                                                 as the editor sends it; read only); --packs-only: only them
+    python3 tests/loudness_test.py --packs DIR   also measure the sound packs under DIR (pack.json and its sounds, or
+                                                 sounds.json; each sound sent as the editor sends it; read only);
+                                                 --packs-only: only them
     python3 tests/loudness_test.py --json F      the measurements as JSON too
 """
 import json
@@ -138,7 +139,7 @@ MDST = ["OFF", "CUT", "PIT", "SHP", "AMP", "PAN", "LFO", "LFO2", "L1RT", "L2RT",
 
 
 def preset_file(s, engine):
-    """a pack sound (sounds.json) as the editor sends it: the preset file (docs/EDITOR-PROTOCOL.md 0x61), its values by
+    """a pack sound (a nullwave preset) as the editor sends it: the preset file (docs/EDITOR-PROTOCOL.md 0x61), its values by
     id, its first four mod slots, its FM6 patch"""
     import base64
     vals = [(int(k), int(v)) for k, v in s.get("params", {}).items() if str(k).isdigit()]
@@ -152,16 +153,42 @@ def preset_file(s, engine):
     return b + (bytes([1]) + fm6[:96] if len(fm6) >= 96 else b"\0")
 
 
+def native_sound(f):
+    """a sound of a pack in the FM-1 sounds standard (.fm1sound.json) -> its nullwave preset, as in sounds.json: its
+    native.nullwave block, its values back by id"""
+    nw = json.loads(f.read_text()).get("native", {}).get("nullwave", {})
+    ids = nw.get("ids", {})
+    byid = {ids[f"{g}/{n}"]: v for g, vals in nw.get("params", {}).items()
+            for n, v in vals.items() if f"{g}/{n}" in ids}
+    params = {str(i): byid[i] for i in sorted(byid)}
+    return {**{k: nw[k] for k in ("name", "engine", "category", "mods", "fm6") if k in nw}, "params": params}
+
+
+def packs_in(root):
+    """the packs under root: a pack in the FM-1 sounds standard (pack.json with fm1pack) or one from before it
+    (sounds.json) -> [(folder, name, title, sounds)]"""
+    out = []
+    for d in sorted(p for p in Path(root).iterdir() if p.is_dir()):
+        pj = json.loads((d / "pack.json").read_text()) if (d / "pack.json").is_file() else {}
+        if "fm1pack" in pj:
+            nm = pj.get("native", {}).get("nullwave", {}).get("name", d.name)
+            out.append((d, nm, pj.get("title", nm), [native_sound(d / rel) for rel in pj.get("sounds", [])]))
+        elif (d / "sounds.json").is_file():
+            pk = json.loads((d / "sounds.json").read_text())
+            out.append((d, pk.get("name", d.name), pk.get("title", pk.get("name")), pk.get("sounds", [])))
+    return out
+
+
 def pack_jobs(root, d):
     """the packs' sounds, each as the editor would send it (a preset file, played on the channel)"""
     out = []
-    for f in sorted(Path(root).glob("*/sounds.json")):
-        pk = json.loads(f.read_text())
-        for k, s in enumerate(pk.get("sounds", [])):
+    for f, pname, ptitle, sounds in packs_in(root):
+        pk = {"name": pname, "title": ptitle}
+        for k, s in enumerate(sounds):
             if s.get("engine") not in NAMES:
                 continue
             e = NAMES.index(s["engine"])
-            name = f"p-{pk.get('name', f.parent.name)}-{k:02d}"
+            name = f"p-{pk['name']}-{k:02d}"
             (Path(d) / f"{name}.nwpr").write_bytes(preset_file(s, e))
             out.append((name, [f"expect presetfile:{Path(d) / (name + '.nwpr')} 0", "wait 200"], e, -1,
                         f"{pk.get('title', pk.get('name'))}: {s.get('name')} ({s['engine']}, {s.get('category', '')})"))
