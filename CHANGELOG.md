@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.0.0
+
+nullwave 1.0: the first stable release, after the 0.1.x betas, tested on real FM-1 units.
+
+- **64 user slots**, up from 32. The new 32 live in flash the update loader leaves alone, so an update keeps them.
+- **Pack names.** A sound stored to a user slot remembers the pack it came from. PLAY shows it, dimmed, after the
+  sound's name; SAVE USER and PRESETS say it too, and the editor's slot list carries it (PRESETS v2).
+- **Backups hold everything.** The editor's user-presets file has all 64 slots with every setting and their pack
+  names, and restoring it puts them back; a damaged slot is skipped, not written.
+- **BASS LIFT** (SETTINGS > AUDIO 2, on): low notes no longer fade away down the keyboard. On the speaker, which
+  can't play the lowest tones, a low note's own overtones are added; in headphones the lows are lifted a little, most at
+  the bottom. Sounds with plenty of their own overtones are left nearly as they are, and notes from C4 up are untouched.
+- **Headphones are noticed.** The FM-1 now reads its headphone jack: BASS LIFT, SPEAKER LOWCUT and HEADPHONE SAFE
+  AUTO work as they say with headphones in (before, the FM-1 always took them for its speaker).
+- **A cleaner reverb.** Eight echo lines and four diffusers in floating point, where there were four in 16 bits: no
+  distortion at high REV, and it leaves the bass below ~250 Hz dry, as a mix does, so a held bass note no longer
+  clicks or warbles in it and low notes no longer clash.
+- **A factory sound brings its own modulation.** Picking one after a pack sound, a user slot or another factory sound
+  no longer keeps that sound's mod slots.
+- **SETTINGS > SYSTEM VERSION** shows the whole version.
+- **Sound packs 1.5.0.**
+- Everything from the betas: the sound engine that stays inside the FM-1's time on both cores, the levels matched,
+  velocity and pressure on all 27 keys, mute and solo from the editor, the installer wizard, the manual in English
+  and Spanish.
+- Built on the updated nullwave forks of fm1-base and felucca-bsp, with the same update loader as 0.1.5.
+- The README says what is in it, what is not yet, where the editor, the emulator, the sound packs and the editor
+  protocol are, and how to report a problem.
+
 ## 0.1.5
 
 Still a beta: the top row of keys plays as the others do, the editor mutes and solos, and the manual is new, in
