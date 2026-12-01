@@ -20,6 +20,8 @@ crash_history = true           # each stack painted at every start (device/stack
                                # use, and a crash keeps its record in flash (the update staging area, erased by an install)
 ble_pairing = true             # pairing and an encrypted link, the bond kept
 companion = true               # the companion services: the saved settings as a file for a page (app.h APP_FILE_OBJS)
+headphones = true              # the headphone jack read (plat_headphones): without it the FM-1 never knew headphones were in,
+                               # so BASS LIFT, SPEAKER LOWCUT and HEADPHONE SAFE AUTO took headphones for the speaker
 # the site (tools/make_site.py, tools/publish_site.sh)
 tagline = "a six-channel groovebox for the FM-1"
 repo = "https://github.com/nullwave-cc/fm1"

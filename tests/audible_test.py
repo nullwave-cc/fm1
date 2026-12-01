@@ -104,7 +104,7 @@ LFO_PHRASE = ["midi 90 30 64", "wait 1200", "midi 80 30 00", "midi 90 3C 64", "w
 def render(e, ps, vals, d, ctx=(), phrase=None):
     """the renders: base, base2 (the same: the noise floor), then each parameter at its min and its max (ctx: the
     sound's other settings first, as (id, value))"""
-    lines = ["wait 1800", "expect swguard:0 0", frame(0x73, [1, 2, 0, 0, e, 0]), "wait 300"] + [setp(i, v) for i, v in ctx]
+    lines = ["wait 1800", "expect swguard:0 0", "expect spkbass:0 0", frame(0x73, [1, 2, 0, 0, e, 0]), "wait 300"] + [setp(i, v) for i, v in ctx]
     jobs = [("base", None, None), ("base2", None, None)]
     for p in ps:
         for end, v in (("min", p["min"]), ("max", p["max"])):
@@ -365,7 +365,7 @@ def lfo_presets(engines):
     quieter); the presets on LFO 2 too, on the first engine"""
     for e in engines:
         with tempfile.TemporaryDirectory() as d:
-            lines = ["wait 1800", "expect swguard:0 0", frame(0x73, [1, 2, 0, 0, e, 0]), "wait 300"]
+            lines = ["wait 1800", "expect swguard:0 0", "expect spkbass:0 0", frame(0x73, [1, 2, 0, 0, e, 0]), "wait 300"]
             phrase = KIT_PHRASE if e == 12 else LFO_PHRASE
             runs = [("off", None)] + [(f"p{k}", f"expect lfo_preset:{k} 0") for k in range(len(PRESETS))]
             if e == 0:

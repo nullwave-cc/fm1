@@ -217,6 +217,8 @@ uint32_t synth_budget_sheds(void);
 uint32_t synth_silent_blocks(void);      /* the whole renders in a row found silent (no voice, the effects' tails gone) */
 uint32_t synth_quiet_pct(void);          /* the render's silent blocks since the last call, % (nothing rendered) */                  /* the render near its time: the oldest voice let go fast */
 void synth_lowcut(int on);               /* MENU AUDIO LOWCUT: the lows out while the speaker plays */
+void synth_bass_lift(int mode);          /* MENU AUDIO 2 BASS LIFT: 0 off, 1 the speaker (the lows' harmonics), 2 headphones
+                                          * (the lows lifted) */
 void synth_scope_ch(uint32_t ch);
 uint32_t synth_scope(int16_t *out, uint32_t n);
 int32_t synth_env_now(uint32_t ch, uint32_t *stage);

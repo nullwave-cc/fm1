@@ -808,11 +808,14 @@ static void out_switched(void)
  * guard's and HEADPHONE SAFE's gain (gb, the block's: out_block) applied, and the peak limiter */
 static float og_e;                       /* (this block's K-weighted energy, summed) */
 static float out_gb = 1.0f, out_gb0 = 1.0f;   /* (the guard's and HEADPHONE SAFE's gain: this block's, the last's) */
-static inline float limit_tick(float l, float r, float gb)
+static inline float limit_tick(float l, float r, float gb, float vb)
 {
     float p, lim = hp_safe ? 0.501f : 0.891f, kl = kw_tick(&hp_kw[0], l), kr = kw_tick(&hp_kw[1], r);   /* (-6 dBFS,
-                                          * -1 dBFS; the output K-weighted) */
+                                          * -1 dBFS; the output K-weighted, before BASS LIFT: the sounds' own
+                                          * level, the one they are matched at) */
     og_e += kl * kl + kr * kr;           /* (LUFS is 10 log10 of its mean, less 0.691) */
+    l += vb;                             /* (the peak: with BASS LIFT's, vb, as played) */
+    r += vb;
     p = fm_maxf(l < 0 ? -l : l, r < 0 ? -r : r) * gb * lim_g;
     if (p > lim)
         lim_g *= lim / p;

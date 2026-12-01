@@ -144,7 +144,7 @@ def main():
               hi["extras"].get("editor") == "nullwave/3")
         check("and the additions (modulation, motion, the sound's pitch): editor_mod=4", hi["extras"].get("editor_mod") == "4")
         check("and lists its commands 0x70..0x77 with their versions",
-              hi["extras"].get("editor_cmds") == "70:3,71:2,72:1,73:1,74:1,75:1,76:1,77:1")
+              hi["extras"].get("editor_cmds") == "70:3,71:2,72:1,73:2,74:1,75:1,76:1,77:1" and hi["extras"].get("user_slots") == "64")
         params = c.params()
         groups = {p["group"] for p in params}
         check("the parameters carry their groups", {"osc", "filter", "env", "lfo", "fx", "mod"} <= groups)

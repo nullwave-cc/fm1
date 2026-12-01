@@ -12,6 +12,7 @@
 
 static const int8_t FACTORY_KEYCUT[14][16][6] = {
     [0][1] = {-1, -2, -10, -8, -4, 0}   /* ANALOG 1 */,
+    [0][5] = {0, -2, -4, -3, -7, -10}   /* ANALOG 5 */,
     [0][6] = {0, -1, -4, -6, -5, -8}   /* ANALOG 6 */,
     [0][7] = {-33, -40, -40, -32, -14, 0}   /* ANALOG 7 */,
     [0][11] = {0, 0, -4, -7, 0, 0}   /* ANALOG 11 */,
@@ -22,6 +23,7 @@ static const int8_t FACTORY_KEYCUT[14][16][6] = {
     [1][4] = {0, -10, -13, -13, -19, -9}   /* FM6 4 */,
     [1][5] = {0, -8, -15, -12, -14, -18}   /* FM6 5 */,
     [1][7] = {0, 0, -6, -5, -8, -7}   /* FM6 7 */,
+    [2][0] = {0, 0, -4, -5, -6, -8}   /* PHASE 0 */,
     [3][1] = {0, -1, -5, -6, -6, -7}   /* LOFI 1 */,
     [4][1] = {0, -1, -1, -4, -9, -15}   /* SAMPLE 1 */,
     [5][0] = {0, 0, -3, -9, 0, 0}   /* VOICE 0 */,
@@ -31,7 +33,7 @@ static const int8_t FACTORY_KEYCUT[14][16][6] = {
     [6][3] = {0, -2, -8, -13, -21, -25}   /* TRIO 3 */,
     [6][4] = {0, -1, -10, -18, -21, -18}   /* TRIO 4 */,
     [7][1] = {0, 0, -2, -6, -6, -4}   /* WHEEL 1 */,
-    [7][3] = {0, 0, 0, -7, -5, 0}   /* WHEEL 3 */,
+    [7][3] = {0, -2, -6, -7, -7, -5}   /* WHEEL 3 */,
     [8][0] = {-27, -29, -24, -27, -6, 0}   /* GRAIN 0 */,
     [8][1] = {0, 0, -7, -11, -8, -9}   /* GRAIN 1 */,
     [8][2] = {0, -5, -3, -7, -12, -14}   /* GRAIN 2 */,
@@ -56,4 +58,4 @@ static const uint8_t FACTORY_LANES[4][8] = {
 /* UNI (three voices a note): each engine's trim on top of the stack's own level (synth.c uni_gain), half dB, so a note
  * in UNI is as loud as the same note POLY: engines whose oscillators start in step add up one way, free-running ones
  * another. Measured at DTUNE 20 and 127 (tests/keyboard_levels_test.py --write) */
-static const int8_t UNI_TRIM[14] = {1, -2, 7, 3, -4, 2, 0, 6, 2, -4, -7, -8, 0, -1};
+static const int8_t UNI_TRIM[14] = {2, -2, 0, 1, -3, 2, -1, 4, 2, -3, -7, -6, 0, -2};

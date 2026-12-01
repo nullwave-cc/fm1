@@ -37,6 +37,8 @@ REPEATS, REPEAT_MAX = 4, 2.0              # (C3 four times: within 2 dB of each 
 RANDOM = {"PHYS", "GRAIN", "NOISE", "SLICE", "SUPER REESE", "SUPER DRIFT PAD", "PHASE WIRE"}   # (SLICE: each note the next
 # slice; PHASE WIRE: its second oscillator runs free in the engine, 2 .. 3 dB)
 SPREAD_RANDOM = 12.0                     # (and across the keys, one render each, they spread more)
+PURE, SPREAD_PURE = {"SINE KEY"}, 10.0   # (a pure tone: its C1, 33 Hz, weighed down the most by the K-weighting's
+                                         # high-pass, with no harmonics of its own above it; measured dry)
 NAMES = ["ANALOG", "FM6", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS", "NOISE", "SLICE",
          "DRUM", "SUPER"]
 DRUM = 12
@@ -78,12 +80,21 @@ def sounds_and_pads():
         link.close()
 
 
+DRY = (18, 19)                           # (SP_DLY, SP_REV: the sends, 0 here: a sound's level across the keys, its
+                                         # effects aside; a long reverb's tail weighed on a note's first half second)
+
+
+def dry_lines():
+    import struct
+    return ["sysex " + " ".join("%02X" % x for x in I.frame(0x62, bytes([4]) + struct.pack("<Hi", i, 0))) for i in DRY]
+
+
 def render(sounds, pads, d):
     note = lambda n, on: f"midi {'90' if on else '80'} {n:02X} {'64' if on else '00'}"
-    lines = ["wait 1800", "expect swguard:0 0"]   # (each sound as it is: the switch guard off)
+    lines = ["wait 1800", "expect swguard:0 0", "expect spkbass:0 0"]   # (each sound as it is: the switch guard and BASS LIFT off)
     for e, i, _ in sounds:
         fr = " ".join("%02X" % x for x in I.frame(0x73, bytes([1, 2, 0, 0, e, i])))
-        lines += [f"sysex {fr}", "wait 400", f"wav k{e:02d}-{i:02d}.wav", "wait 100"]
+        lines += [f"sysex {fr}", "wait 200"] + dry_lines() + ["wait 200", f"wav k{e:02d}-{i:02d}.wav", "wait 100"]
         for n in ([p[1] for p in pads[i]] if e == DRUM else NOTES):
             lines += [note(n, 1), "wait 700", note(n, 0), "wait 500"]
         lines += ["wavstop", "wait 300"]
@@ -174,12 +185,12 @@ def unison(d):
                 nm = item
             ids[nm] = n
             n += 1
-    lines, cases = ["wait 1800", "expect swguard:0 0"], []   # (each as it is: the switch guard off)
+    lines, cases = ["wait 1800", "expect swguard:0 0", "expect spkbass:0 0"], []   # (each as it is: the switch guard and BASS LIFT off)
     for e in [x for x in range(14) if x != DRUM]:
         for mode, dt, sp in ((0, 20, 0), (3, 20, 0), (3, 127, 0), (3, 127, 127)):
             name = f"u{e}-{mode}-{dt}-{sp}"
             cases.append((e, mode, dt, sp, name))
-            lines += [" ".join(["sysex"] + ["%02X" % x for x in I.frame(0x73, bytes([1, 2, 0, 0, e, 0]))]), "wait 200",
+            lines += [" ".join(["sysex"] + ["%02X" % x for x in I.frame(0x73, bytes([1, 2, 0, 0, e, 0]))]), "wait 200"] + dry_lines() + [
                       setp(ids["SP_MONO"], mode), setp(ids["SP_DTUNE"], dt), setp(ids["SP_SPREAD"], sp), "wait 50",
                       f"wav {name}.wav", "wait 50", "midi 90 30 64", "wait 900", "midi 80 30 00", "wavstop", "wait 2500"]
     (Path(d) / "uni.txt").write_text("\n".join(lines) + "\n")
@@ -239,7 +250,7 @@ def main():
                   + (f" (off: {', '.join(f'{p} {o:+}' for p, o in off)})" if off else ""), not off)
         else:
             r["spread"] = round(max(heard) - min(heard), 1) if heard else 0.0
-            lim = SPREAD_RANDOM if r["engine"] in RANDOM or nm in RANDOM else SPREAD_MAX
+            lim = SPREAD_RANDOM if r["engine"] in RANDOM or nm in RANDOM else SPREAD_PURE if nm in PURE else SPREAD_MAX
             check(f"{nm}: C1..C6 {' '.join(f'{x:.0f}' for x in r['levels'])} LU, spread {r['spread']} dB "
                   f"(at most {lim:.0f})", r["spread"] <= lim)
             rp = r["repeats"]

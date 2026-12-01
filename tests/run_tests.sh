@@ -20,6 +20,10 @@ echo "== the installer finds an FM-1 back from an update on a new device"
 python3 tests/installer_reconnect_test.py
 echo "== every factory sound as loud as the others (LUFS), the limiter light"
 python3 tests/loudness_test.py
+echo "== a factory sound brings its own modulation, never the sound's before"
+python3 tests/factory_mod_test.py
+echo "== BASS LIFT: low notes heard on the speaker, headphones as they are"
+python3 tests/bass_lift_test.py
 echo "== ear safety: a sound change never jumps, the ceiling, HEADPHONE SAFE"
 python3 tests/safety_test.py
 echo "== a held note never clicks (every sustained factory sound)"

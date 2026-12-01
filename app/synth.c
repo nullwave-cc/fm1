@@ -274,7 +274,6 @@ static const param_desc_t D_MSRC = {"SRC", F_ENUM, 0, MS_N - 1, 0, N_MSRC, 0};
 static const param_desc_t D_MDST = {"DEST", F_ENUM, 0, MT_N - 1, 0, N_MDST, 0};
 static const param_desc_t D_MAMT = {"AMT", F_INT, -64, 63, 0, 0, 0};
 static synth_mod_t smod[NCH];            /* each channel's (the main loop's; the render reads it, as snd) */
-static uint8_t fmod_set[NCH];            /* the channel's modulation came from a factory sound's own (FACTORY_MOD) */
 void synth_default_mod(synth_mod_t *m)
 {
     memset(m, 0, sizeof *m);
@@ -308,7 +307,6 @@ void synth_set_mod(uint32_t ch, const synth_mod_t *m)
         m = &d;
     }
     smod[ch % NCH] = *m;
-    fmod_set[ch % NCH] = 0;
 }
 const synth_mod_t *synth_mod(uint32_t ch) { return &smod[ch % NCH]; }
 static synth_mod2_t smod2[NCH];          /* the rest: slots 5..8, LFO 2, LFO 1's more, the curves */
@@ -543,7 +541,8 @@ void synth_set_sound(uint32_t ch, const sound_t *s)
 }
 
 #include "factory_mods.h"
-/* a factory sound's modulation (FACTORY_MOD), set with it; a sound with none after one: the default again */
+/* a factory sound's modulation (FACTORY_MOD), set with it; a sound with none: the default, whatever the sound before
+ * had (a user preset's, the editor's, another factory sound's), never left on the channel */
 static void factory_mod(uint32_t ch, sound_t *s)
 {
     uint32_t i;
@@ -554,14 +553,10 @@ static void factory_mod(uint32_t ch, sound_t *s)
             s->lfo_pit = f->lfo_pit, s->lfo_flt = f->lfo_flt, s->lfo_shp = f->lfo_shp;
             smod[ch] = f->m;
             smod2[ch] = f->m2;
-            fmod_set[ch] = 1;
             return;
         }
-    if (fmod_set[ch]) {
-        synth_default_mod(&smod[ch]);
-        synth_default_mod2(&smod2[ch]);
-        fmod_set[ch] = 0;
-    }
+    synth_default_mod(&smod[ch]);
+    synth_default_mod2(&smod2[ch]);
 }
 void synth_engine(uint32_t ch, uint32_t engine)
 {
@@ -656,6 +651,7 @@ void synth_sound_pick(uint32_t ch, uint32_t index)
         if (index < np) {
             sound_t s;
             sound_from_preset(&s, KIND_ORDER[i], index);
+            factory_mod(ch % NCH, &s);
             sound_put(ch % NCH, &s);
             return;
         }
@@ -1287,6 +1283,15 @@ uint32_t synth_lane_mutes(uint32_t ch) { return trk[ch % NCH].lmute; }
 static volatile uint32_t lowcut_on;
 static float lc[4];
 void synth_lowcut(int on) { lowcut_on = on != 0; }
+static volatile uint32_t spk_on;
+static float vb[11];                     /* BASS LIFT: the lows' low-pass (0..3), the harmonics' high-pass (4..6),
+                                          * low-pass (7, 8), the sound's own above 300 Hz (9, 10) */
+static float vb_lo, vb_el, vb_eh, vb_ef, vb_w;   /* (the lows' peak; the lows' level, the highs', the whole sound's;
+                                          * the share each note gets) */
+static uint32_t vb_n;
+static float vb_pk;                      /* (BASS LIFT: the output's peak, held ~50 ms) */
+static float vb_sh[2];                   /* (BASS LIFT in headphones: the lows' shelf, two poles) */
+void synth_bass_lift(int mode) { spk_on = (uint32_t)mode; }   /* 0 off, 1 the speaker, 2 headphones */
 
 /* the graph view: the channel's output as it plays, its newest voice's envelope, its LFO's phase */
 #define SCOPE_N 512u
@@ -1354,24 +1359,22 @@ uint32_t synth_voice_view(uint32_t ch, synth_vview_t *out)
 }
 
 /* ---------------------------------------------------------- the effects --- */
-/* the delay: one line, its time a note value at the tempo, its repeats through a one-pole (TONE); the reverb: four
- * combs with damping, two all-passes (Schroeder / Moorer, as Freeverb lays them out). Both mono in, the same on both
- * sides; their buffers in the pool */
+/* the delay: one line, its time a note value at the tempo, its repeats through a one-pole (TONE); the reverb: eight
+ * combs with damping, four all-passes (Schroeder / Moorer, Freeverb's lengths), in floats. Both mono in, the same on
+ * both sides; their buffers in the pool */
 #define DLY_N 22050u                      /* at half rate: 1 s */
-#define RV_C0 1116u
-#define RV_C1 1188u
-#define RV_C2 1277u
-#define RV_C3 1356u
-#define RV_A0 556u
-#define RV_A1 441u
 static int16_t dly_buf[DLY_N] PLAT_POOL;
-static int16_t rv_buf[RV_C0 + RV_C1 + RV_C2 + RV_C3 + RV_A0 + RV_A1] PLAT_POOL;
-static const uint16_t RV_LEN[6] = {RV_C0, RV_C1, RV_C2, RV_C3, RV_A0, RV_A1};
-static uint16_t rv_pos[6];
-static int32_t rv_lp[4];
-static const uint16_t RV_LEN2[6] = {RV_C0 / 2u, RV_C1 / 2u, RV_C2 / 2u, RV_C3 / 2u, RV_A0 / 2u, RV_A1 / 2u};   /* (at half
-                                          * the rate: the lines' lengths in its samples) */
-static int32_t rv_xa, rv_r;              /* (the half rate's: its first sample's input, its last result) */
+#define RV_NC 8u                         /* (the combs, then the all-passes: Freeverb's lengths at 44.1 kHz, halved:
+                                          * the reverb runs at half the rate) */
+#define RV_NL (RV_NC + 4u)
+static const uint16_t RV_LEN2[RV_NL] = {558, 594, 638, 678, 711, 745, 778, 808, 278, 220, 170, 112};
+#define RV_TOTAL (558u + 594u + 638u + 678u + 711u + 745u + 778u + 808u + 278u + 220u + 170u + 112u)
+static float rv_buf[RV_TOTAL] PLAT_POOL; /* (floats: a quiet send kept whole; in 16 bits its small values were rounded
+                                          * at every pass round the loop, heard as grain under a pure tone, and four
+                                          * combs rang few enough echoes to flutter on one) */
+static uint16_t rv_pos[RV_NL];
+static float rv_lp[RV_NC];
+static float rv_xa, rv_r, rv_hp[2];                /* (the half rate's: its first sample's input, its last result) */
 static uint8_t rv_ph;
 static uint32_t dly_w, dly_half;
 static int32_t dly_prev;
@@ -1441,9 +1444,8 @@ static uint32_t fx_quiet;                /* samples since the delay or the rever
 static inline int32_t fx_tick(int32_t dl, int32_t rv, uint32_t dly_d, int32_t dfb, int32_t dtone, int32_t dlvl,
                               int32_t rfb, int32_t rdamp, int32_t rlvl)
 {
-    int32_t y, out = 0, x, k;
-    int16_t *b;
-    uint32_t i, base, pos = 2u * DLY_N + 2u * dly_w + dly_half - dly_d, r;
+    int32_t y, out = 0, x;
+    uint32_t i, pos = 2u * DLY_N + 2u * dly_w + dly_half - dly_d, r;
     pos = pos >= 2u * DLY_N ? pos - 2u * DLY_N : pos;   /* (no divide a sample: 22050 is no power of two) */
     r = pos >> 1;
     /* delay: the line holds the mix's units / 4, a sample for every two (read between them) */
@@ -1460,32 +1462,43 @@ static inline int32_t fx_tick(int32_t dl, int32_t rv, uint32_t dly_d, int32_t df
     /* reverb: the combs in parallel, the all-passes in series; at half the rate, as the delay (measured on the FM-1:
      * its six lines, read and written every sample, were the effects' biggest cost), each line half as long in
      * samples so the same times, the damping squared so the same tone, the output between its last two results */
-    x = rv >> 3;
-    if (!rv_ph) {                        /* (the first of two samples: kept; the last result out) */
-        rv_xa = x;
-        y = rv_r;
-    } else {
-        int32_t xin = (rv_xa + x) >> 1, r = 0, damp2 = 32767 - ((rdamp * rdamp) >> 15);
-        base = 0;
-        for (i = 0; i < 4u; i++) {
-            b = rv_buf + base;
-            k = b[rv_pos[i]];
-            r += k;
-            rv_lp[i] += mulr15(k - rv_lp[i], damp2);
-            b[rv_pos[i]] = (int16_t)clamp(xin + mulz15(rv_lp[i], rfb), -32767, 32767);
-            rv_pos[i] = rv_pos[i] + 1u >= RV_LEN2[i] ? 0u : (uint16_t)(rv_pos[i] + 1u);
-            base += RV_LEN[i];
+    {
+        float xf = (float)rv * 0.125f, yf;
+        if (!rv_ph) {                    /* (the first of two samples: kept; the last result out) */
+            rv_xa = xf;
+            yf = rv_r;
+        } else {
+            float xin = (rv_xa + xf) * 0.5f, r = 0.0f, fb = (float)rfb * (1.0f / 32768.0f);
+            rv_hp[0] += (xin - rv_hp[0]) * 0.0688f;   /* (its input's lows out, below ~250 Hz, two poles: a low
+                                          * note's tone rang on in the combs, their nearest modes a few Hz off it beating
+                                          * with it and with each other, heard as grain under a held bass and as two
+                                          * notes clashing; a mix keeps its reverb off the bass the same way) */
+            xin -= rv_hp[0];
+            rv_hp[1] += (xin - rv_hp[1]) * 0.0688f;
+            xin -= rv_hp[1];
+            float dmp = (float)rdamp * (1.0f / 32768.0f), damp2 = 1.0f - dmp * dmp;
+            float *bf = rv_buf;
+            for (i = 0; i < RV_NC; i++) {
+                float kf = bf[rv_pos[i]];
+                r += kf;
+                rv_lp[i] += (kf - rv_lp[i]) * damp2;
+                bf[rv_pos[i]] = xin + rv_lp[i] * fb;
+                rv_pos[i] = rv_pos[i] + 1u >= RV_LEN2[i] ? 0u : (uint16_t)(rv_pos[i] + 1u);
+                bf += RV_LEN2[i];
+            }
+            r *= 0.47f;                  /* (eight combs: as loud as the four were, measured) */
+            for (i = RV_NC; i < RV_NL; i++) {
+                float kf = bf[rv_pos[i]];
+                bf[rv_pos[i]] = r + kf * 0.5f;
+                r = kf - r;
+                rv_pos[i] = rv_pos[i] + 1u >= RV_LEN2[i] ? 0u : (uint16_t)(rv_pos[i] + 1u);
+                bf += RV_LEN2[i];
+            }
+            yf = (rv_r + r) * 0.5f;
+            rv_r = r;
         }
-        for (i = 4u; i < 6u; i++) {
-            b = rv_buf + base;
-            k = b[rv_pos[i]];
-            b[rv_pos[i]] = (int16_t)clamp(r + k / 2, -32767, 32767);
-            r = k - r;
-            rv_pos[i] = rv_pos[i] + 1u >= RV_LEN2[i] ? 0u : (uint16_t)(rv_pos[i] + 1u);
-            base += RV_LEN[i];
-        }
-        y = (rv_r + r) >> 1;
-        rv_r = r;
+        x = (int32_t)xf;
+        y = (int32_t)yf;
     }
     rv_ph ^= 1u;
     out += y * rlvl >> 5;
@@ -2946,7 +2959,7 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
             for (i = 0; i < len; i++) {  /* MASTER's gain, the DC blocker, LOWCUT, the limiter, the soft knee */
                 int32_t g = g0 + (((g1 - g0) * (int32_t)i) >> CTL_LOG2);
-                float l = fl[i], r = fr[i], lg, gb = out_gb0 + (out_gb - out_gb0) * (float)i * (1.0f / (float)CTL);
+                float l = fl[i], r = fr[i], lg, vbh, gb = out_gb0 + (out_gb - out_gb0) * (float)i * (1.0f / (float)CTL);
                 l *= (float)g * (OUT_LEVEL / 4096.0f);
                 r *= (float)g * (OUT_LEVEL / 4096.0f);
                 {                        /* the output's DC blocker (~5 Hz): an engine's or an effect's offset never
@@ -2959,7 +2972,78 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     l = yl;
                     r = yr;
                 }
-                if (lowcut_on) {         /* LOWCUT: the speaker's lows (it cannot play them), a 2-pole high-pass ~150 Hz */
+                vbh = 0.0f;
+                if (spk_on && ((l < 0.0f ? -l : l) + (r < 0.0f ? -r : r) > 1e-7f || vb_lo > 1e-6f)) {   /* (silence: nothing to do, the states
+                                          * left as they are, never denormal) BASS LIFT: a low note is heard far quieter than a high one at the same
+                                          * level, the more so the purer it is (a sine, a bell, an FM tone). The speaker:
+                                          * it cannot play the lows (below ~300 Hz) at all, so the lows' own harmonics,
+                                          * 2nd to 6th, are added, and the ear hears the missing fundamental from them;
+                                          * headphones: they play the lows, so the lows are lifted, up to +6 dB at C2,
+                                          * +3 at C3, none from C4 (a shelf); either the more, the less a sound has of
+                                          * its own above 300 Hz (w) */
+                    float m = (l + r) * 0.5f, b, a, u, t0, t1, h, w;
+                    vb[0] += (m - vb[0]) * 0.0281f;                /* (the lows: ~200 Hz, four poles, so a note from
+                                          * C4 up is left as it is) */
+                    vb[1] += (vb[0] - vb[1]) * 0.0281f;
+                    vb[2] += (vb[1] - vb[2]) * 0.0281f;
+                    vb[3] += (vb[2] - vb[3]) * 0.0281f;
+                    b = vb[3];
+                    a = b < 0.0f ? -b : b;
+                    vb_lo = a > vb_lo ? a : vb_lo * 0.99998f;     /* (their peak, falling ~1 s: slow enough that a low note's next peak
+                                          * is not over it, its top cut flat in u, a corner a cycle heard as clicks) */
+                    if (spk_on == 1u) {          /* (the speaker's: the harmonics) */
+                        u = vb_lo > 1e-6f ? fm_clampf(b / vb_lo, -1.0f, 1.0f) : 0.0f;
+                        t0 = u;                                         /* (Chebyshev's: T_k(cos x) = cos k x, so a low
+                                              * note's harmonics k, clean: no buzz of the higher ones a clipper makes) */
+                        t1 = 2.0f * u * u - 1.0f;
+                        h = 0.5f * t1;
+                        t0 = 2.0f * u * t1 - t0, h += 0.45f * t0;       /* T3 */
+                        t1 = 2.0f * u * t0 - t1, h += 0.35f * t1;       /* T4 */
+                        t0 = 2.0f * u * t1 - t0, h += 0.25f * t0;       /* T5 */
+                        t1 = 2.0f * u * t0 - t1, h += 0.15f * t1;       /* T6 */
+                        h *= vb_lo;
+                        vb[4] += (h - vb[4]) * 0.0418f;                /* (below ~300 Hz out, three poles: what the
+                                              * speaker cannot play anyway, and the note's own fundamental) */
+                        h -= vb[4];
+                        vb[5] += (h - vb[5]) * 0.0418f;
+                        h -= vb[5];
+                        vb[6] += (h - vb[6]) * 0.0418f;
+                        h -= vb[6];
+                        vb[7] += (h - vb[7]) * 0.192f;                 /* (~1.5 kHz, two poles) */
+                        vb[8] += (vb[7] - vb[8]) * 0.192f;
+                    }
+                    vb[9] += (m - vb[9]) * 0.0418f;                /* (the sound's own above ~300 Hz: what the speaker
+                                          * already plays of it) */
+                    h = m - vb[9];
+                    vb[10] += (h - vb[10]) * 0.0418f;
+                    h -= vb[10];
+                    vb_el += (a - vb_el) * 0.0005f;                /* (the lows' level and that one's, ~50 ms) */
+                    vb_eh += ((h < 0.0f ? -h : h) - vb_eh) * 0.0005f;
+                    vb_ef += ((m < 0.0f ? -m : m) - vb_ef) * 0.0005f;
+                    if (!(vb_n++ & 15u)) {       /* (how much each note gets, every 16 samples: the levels are slow) */
+                        vb_w = vb_el / (vb_el + vb_eh + 1e-9f);   /* (a bass with little of its own above 300 Hz
+                                          * gets it all; a saw, which has, a little: its sound is not changed) */
+                        if (spk_on == 1u)        /* (the speaker: the harmonics only for a note that is lows itself, not
+                                          * one near ~200 Hz the low-pass lets some of through: G3's would colour it) */
+                            vb_w *= fm_minf(1.0f, vb_el / (vb_ef + 1e-9f));
+                    }
+                    w = vb_w;
+                    if (spk_on == 2u) {          /* (headphones: the shelf: ~200 Hz, two poles, added) */
+                        vb_sh[0] += (m - vb_sh[0]) * 0.0281f;
+                        vb_sh[1] += (vb_sh[0] - vb_sh[1]) * 0.0281f;
+                        vb[8] = vb_sh[1] * (1.0f / 5.0f);
+                    }
+                    a = fm_maxf(l < 0.0f ? -l : l, r < 0.0f ? -r : r) * gb;   /* (the output's peak: they keep under
+                                          * the limiter, so a loud hit is never cut flat by them) */
+                    vb_pk = a > vb_pk ? a : vb_pk * 0.9995f;
+                    vbh = vb[8] * (spk_on == 1u ? 3.5f : 5.0f) * w * fm_clampf((0.6f - vb_pk) * 4.0f, 0.0f, 1.0f);   /* (the
+                                          * speaker's gentler: more drove its cone to rattle, heard as clicks) */
+                    a = fm_maxf(0.0f, 0.6f - a) / (gb > 0.01f ? gb : 0.01f);   /* (and never take a sample over 0.6:
+                                          * rounded into the room left, not cut) */
+                    vbh = vbh * a / (a + (vbh < 0.0f ? -vbh : vbh) + 1e-9f);
+                }
+                if (lowcut_on) {         /* LOWCUT: the speaker's lows (it cannot play them), a 2-pole high-pass ~150 Hz,
+                                          * after BASS LIFT read them (their overtones carry the note) */
                     lc[0] += (l - lc[0]) * 0.0211f;
                     lc[1] += (lc[0] - lc[1]) * 0.0211f;
                     lc[2] += (r - lc[2]) * 0.0211f;
@@ -2967,7 +3051,9 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     l -= lc[1];
                     r -= lc[3];
                 }
-                lg = limit_tick(l, r, gb);
+                lg = limit_tick(l, r, gb, vbh);
+                l += vbh;
+                r += vbh;
                 /* a voice peaks near 24000 (VOICE_FS): at full MASTER about -9 dBFS; the limiter keeps the sum below
                  * full scale, the soft knee takes what it lets through */
                 lr[2 * (mdone + i)] = clamp(soft_knee((int32_t)(l * lg * 8388607.0f), 7000000), -8388607, 8388607);

@@ -421,13 +421,13 @@ def installer_flow(html, version):
           '<div class="in-grid"><div class="in-text">'
         + L2('<p>Puts nullwave back as it was just after installing. It is separate from installing, and it '
              '<strong>erases</strong>:</p><ul class="fr-list"><li>every song, with its scenes, patterns and channel '
-             'names</li><li>the 32 user sound slots and the FM6 bank</li><li>every setting (SETTINGS, the octave, '
+             'names</li><li>the 64 user sound slots and the FM6 bank</li><li>every setting (SETTINGS, the octave, '
              'the channel the keys play)</li></ul><p>It keeps nullwave itself, the FM-1\'s own calibration and its '
              'Bluetooth pairings, and it never touches the FM-1\'s updater. On the FM-1 itself: SETTINGS → SYSTEM 2, '
              'turn RESET (KNOB 1), then hold PLAY for 3 seconds.</p>',
              '<p>Deja nullwave como recién instalado. Es aparte de la instalación, y <strong>borra</strong>:</p>'
              '<ul class="fr-list"><li>todas las canciones, con sus escenas, patrones y nombres de canal</li><li>las '
-             '32 ranuras de sonidos de usuario y el banco FM6</li><li>todos los ajustes (SETTINGS, la octava, el '
+             '64 ranuras de sonidos de usuario y el banco FM6</li><li>todos los ajustes (SETTINGS, la octava, el '
              'canal que tocan las teclas)</li></ul><p>Mantiene nullwave, la calibración del FM-1 y sus '
              'emparejamientos Bluetooth, y nunca toca el actualizador del FM-1. En el propio FM-1: SETTINGS → '
              'SYSTEM 2, gira RESET (KNOB 1) y mantén PLAY 3 segundos.</p>', "div")

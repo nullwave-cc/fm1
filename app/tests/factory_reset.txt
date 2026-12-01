@@ -45,12 +45,12 @@ wait 1800
 expect octave 1
 expect home_view 1
 expect transpose -3
-# SETTINGS > SYSTEM 2 (the seventh page), KNOB 1: armed; PLAY let go after 1 s: nothing done
+# SETTINGS > SYSTEM 2 (the eighth page), KNOB 1: armed; PLAY let go after 1 s: nothing done
 press HOME
 wait 900
 release HOME
 wait 50
-turn SELECT 6
+turn SELECT 7
 wait 30
 expect page 64
 turn K1 1

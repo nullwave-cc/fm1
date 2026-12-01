@@ -493,7 +493,7 @@ ARP MODE: OFF, UP, DN, UPDN, RND, ORD, REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, TH
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|---|
 | PRESETS | SOUND | ENGINE | FAV | |
-| USER | SLOT 1–32 | LOAD | ERASE | SAVE |
+| USER | SLOT 1–64 | LOAD | ERASE | SAVE |
 | SONG | SONG A–H | LOAD | SAVE | NEW |
 | SCENE | SCENE | CHANNEL | PATTERN | SOUND |
 | **◆** CHAIN | STEP | SCENE | BARS | REPEAT |
@@ -513,6 +513,7 @@ Hold HOME (or SHIFT + GLO). Settings save themselves.
 | SCREEN 2 | HOME VIEW PLAY / LOOP | AUTO LOOP ON / OFF | | |
 | LIGHTS | BUTTON LIGHTS OFF / LOW / HIGH | SCALE ON KEYS | | |
 | AUDIO | SPEAKER LOWCUT | USB AUDIO MASTER / FULL | FILTER RESO | **◆** HP SAFE (HEADPHONE SAFE) AUTO / ON / OFF |
+| AUDIO 2 | **◆** BASS (BASS LIFT) ON / OFF | | | |
 | SEQ | STEP ADVANCE | DRUM PREVIEW | SCENE LAUNCH BAR / LOOP / NOW | REC MODE |
 | SYSTEM | VERSION | AUTOSAVE | CPU | BATTERY |
 | SYSTEM 2 | FACTORY RESET | EDITOR | STALL (STALLS) | PEAK (RENDER PEAK) |
@@ -526,7 +527,11 @@ Hold HOME (or SHIFT + GLO). Settings save themselves.
 
 > BATTERY is an estimate from the voltage, in steps of 5 %, within about 15 %; USB or CHARGING with power in. CPU shows
 > the sound engine's load. STALL and PEAK count hold-ups since the last reset (turn PEAK to clear): send them with a
-> report. KEY READ COMP keeps a held key's lights on while it is read; BLANK is the old way.
+> report. KEY READ COMP keeps a held key's lights on while it is read; BLANK is the old way. BASS LIFT (on by
+> default) keeps low notes from fading away. The ear hears a low note as quieter than a high one at the same level, and
+> the speaker can't play the lowest tones at all. On the speaker it adds a low note's overtones, so you hear it; in
+> headphones it lifts the lows a little, most at the bottom of the keyboard. Sounds that already have plenty of their
+> own are left nearly as they are.
 
 ## Instruments
 
@@ -689,7 +694,7 @@ page: the editor picks what KNOB 1–4 set.
 
 - **Songs:** SAVE twice. SAVE → SONG: LOAD, SAVE, NEW (each turned twice). The FM-1 opens the song you used last.
 - **AUTOSAVE** (on): saves 3 s after you stop, once nothing is sounding.
-- **Sounds:** SAVE → USER, 32 slots with their names. FAV puts a sound first in PRESETS.
+- **Sounds:** SAVE → USER, 64 slots with their names, every setting of the sound kept (its modulation, both LFOs, its FM6 patch). The editor's backup has all 64 and puts them back. A sound sent from a sound pack keeps the pack's name: PLAY shows it after the sound's name (CARAVAN OCHRE), and SAVE → USER and PRESETS say it as you turn to it. FAV puts a sound first in PRESETS.
 - **Backup:** the installer's "Download a backup" saves songs, sounds, the FM6 bank and settings. `SONG FULL`: the song
   is too big for its slot.
 
@@ -846,4 +851,4 @@ Hold REC while switching on and reinstall, or go back to stock (Installing and g
 
 ## Not yet
 
-User samples, putting a backup back from the computer, more kits, ties and slides on steps.
+User samples, more kits, ties and slides on steps.

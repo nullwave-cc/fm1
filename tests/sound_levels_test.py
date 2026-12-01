@@ -64,7 +64,7 @@ def presets():
 def render(sounds, d):
     def note(n, on):
         return f"midi {'90' if on else '80'} {n:02X} {'64' if on else '00'}"
-    lines = ["wait 1800", "expect swguard:0 0"]   # (each sound as it is: the switch guard off)
+    lines = ["wait 1800", "expect swguard:0 0", "expect spkbass:0 0"]   # (each sound as it is: the switch guard and BASS LIFT off)
     for e, i, _ in sounds:
         fr = " ".join("%02X" % x for x in I.frame(0x73, bytes([1, 2, 0, 0, e, i])))
         lines += [f"sysex {fr}", "wait 400", f"wav {e:02d}-{i:02d}.wav", "wait 100"]

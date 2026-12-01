@@ -2055,7 +2055,8 @@ static uint32_t crc32_add(uint32_t c, const uint8_t *d, uint32_t n)
 }
 
 /* the song as bytes: the fixed part, then each pattern's head and its notes */
-static uint8_t sbuf[4096] PLAT_POOL;
+static uint8_t sbuf[4096] PLAT_POOL __attribute__((aligned(4)));   /* (aligned: app.c reads its user presets
+                                          * in place, 32-bit words; an unaligned word read faults on the FM-1) */
 static struct { uint32_t off, at, crc, size; int err; } sw;
 
 static void sw_put(const void *src, uint32_t n)

@@ -6,7 +6,8 @@ companion services: SysEx in the update's framing. Those services are documented
 [base/tools/fm1_companion.py](../base/tools/fm1_companion.py). This page is what nullwave puts in them.
 
 The capability query (`0x60`) carries the tags `editor=nullwave/3`, `editor_mod=4` and
-`editor_cmds=70:3,71:2,72:1,73:1,74:1,75:1,76:1,77:1`. An editor checks them first.
+`editor_cmds=70:3,71:2,72:1,73:2,74:1,75:1,76:1,77:1`, and `user_slots=64` (from 1.0: the user preset slots; a
+firmware that does not say it has 32). An editor checks them first.
 
 - `editor=nullwave/N` is the protocol's version (3: the views 0x70..0x73, with the follow 0x74..0x76). It goes up only
   when something below changes in a way an older editor would misread.
@@ -264,7 +265,7 @@ The companion's file list has, after the settings, nullwave's own files:
 |---|---|---|
 | `preset` | preset | the selected channel's sound: read and written (below) |
 | `song-a` … `song-h` | project | each song slot as it is stored, read only (a backup); empty: size 0 |
-| `user-presets` | preset | the 32 user slots (8 KiB), read only |
+| `user-presets` | preset | the 64 user slots and their packs (from 1.0: 24 KiB, six sectors as they are: slots 1..32 sixteen a sector, 33..64 fifteen a sector, the last 256 bytes of those erased, then the packs' sector, 16 bytes a slot, a pack's name or erased; 0.1.x: 32 slots, 8 KiB, read only); read and written whole (the editor's restore): a slot not a valid preset is written erased, a file of another size refused, only while stopped |
 | `fm6-bank` | bank | the FM6 bank B1–B32 (4 KiB), read only |
 | `factory-reset` | other | write only: the words `nullwave factory reset` erase every song, user slot, the FM6 bank and the settings, then the FM-1 restarts as a first start; any other bytes are refused |
 
@@ -281,14 +282,15 @@ The format is version 1, all little-endian:
 | 0 | 4 | magic `NWPR` |
 | 4 | 1 | version: 1 |
 | 5 | 1 | engine (0..13) |
-| 6 | 1 | flags: bit 0 play it on the selected channel (always, for now), bit 1 keep it in user slot SLOT |
-| 7 | 1 | SLOT, 0..31 (USER 1..32) |
+| 6 | 1 | flags: bit 0 play it on the selected channel (always, for now), bit 1 keep it in user slot SLOT, bit 2 (from 1.0) the pack it comes from follows, at the end |
+| 7 | 1 | SLOT, 0..63 (USER 1..64; 0..31 before 1.0) |
 | 8 | 1 | the name's length, 0..16 |
 | 9 | 16 | the name, padded with 0 |
 | 25 | 1 | N, the values that follow |
 | 26 | 4 × N | each a u16 parameter id and an i16 value: the parameters of the table above, ENV 2 and the mod slots among them |
 | 26 + 4N | 1 | 1: an FM6 patch follows, 0: none |
 | 27 + 4N | 96 | the FM6 patch (FM6 only) |
+| after it | 1 + L | with flags bit 2: L, the pack's name's length (1..16), then the name (upper case, digits, space, - . ') |
 
 **Versions.** A value is carried by its id, not by its place in a struct. A preset written by one firmware therefore
 loads in the next, whatever the next one added:
@@ -638,7 +640,7 @@ Writing the song is refused busy (2) during SONG REC.
 | Op | Request (after version, op) | Answer (after version, status, op) |
 |---|---|---|
 | 0 factory | engine (0..13) | engine, N, N × (index, name 16) |
-| 1 user | first slot (0..31), count (≤ 16) | first, count, each (slot, used, engine or 0xFF, name 16) |
+| 1 user | first slot (0..63; 0..31 before 1.0), count (≤ 16); version 2 (from 1.0, editor_cmds 73:2): each slot also its pack, 16 (0-padded; none: zeros) | first, count, each (slot, used, engine or 0xFF, name 16) |
 | 2 load | channel, kind (0 factory, 1 user), engine (factory), index (or user slot) | channel, engine, preset, name 16 |
 | 3 lanes | channel | channel, N, N × (lane, note, name 16): the kit's lanes, the MIDI note each plays and its name. N is 8 on a DRUM channel (KICK 36, SNARE 38, CLAP 39, HATCL 42, HATOP 46, TOM 45, RIM 37, BELL 56), 0 on any other |
 

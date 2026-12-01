@@ -38,6 +38,8 @@ import sound_levels_test as SL  # noqa: E402
 HOST = ROOT / "app" / "build" / "host" / "nullwave_host"
 FEAT = ROOT / "app" / "build" / "host" / "audio_features"
 TARGET, TOL, CHORD_MAX = -19.0, 1.0, 6.0
+CHORD_LOOSE = {"NOISE WIND": 7.0}         # (filtered noise, most of it its reverb: its low notes' lows kept out of the
+                                         # reverb, the chord above them keeps its whole tail)
 GR_MAX, PEAKY_TOL = 3.0, 7.0               # (the limiter's most on a phrase; a peaky sound's room under TARGET)
 TRIM_LO, TRIM_HI = -36, 120               # (half dB: -18 .. +60 dB, synth.c sound_trim_q8)
 NAMES = SL.NAMES
@@ -79,7 +81,7 @@ def phrase():
 
 def render(jobs, d):
     """jobs: (name, the lines that set the sound); each to name.wav"""
-    lines = ["wait 1800", "expect swguard:0 0"]   # (each sound as it is: the switch guard off)
+    lines = ["wait 1800", "expect swguard:0 0", "expect spkbass:0 0"]   # (each sound as it is: the switch guard and BASS LIFT off)
     for name, setup in jobs:
         lines += setup + ["wait 400", "expect lim_gr >-1", f"wav {name}.wav"] + phrase()
         lines += ["wavstop", "expect lim_pm >-1", "expect lim_gr >-1", "wait 3000"]   # (the limiter over the phrase)
@@ -250,7 +252,7 @@ def main():
         check(f"{r['name']}: notes {r['notes']} LUFS (chord {r['chord']}, v64 {r['v64']}, v127 {r['v127']}; the limiter "
               f"{r['lim_gr_db']:.1f} dB at most)" + (" (peaky: as loud as it is clean)" if peaky else ""),
               (abs(r["notes"] - TARGET) <= TOL or (peaky and TARGET - r["notes"] <= PEAKY_TOL))
-              and r["chord"] - r["notes"] <= CHORD_MAX and r["lim_gr_db"] <= GR_MAX + 1.0)
+              and r["chord"] - r["notes"] <= CHORD_LOOSE.get(r["name"], CHORD_MAX) and r["lim_gr_db"] <= GR_MAX + 1.0)
     print(f"loudness_test: {len(fac)} sounds, {len(fails)} failed")
     sys.exit(1 if fails else 0)
 

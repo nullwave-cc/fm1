@@ -53,7 +53,8 @@ typedef struct {
     uint32_t seen_build;                 /* the build that last started (FM1B_BUILD): another says INSTALLED once */
     uint8_t hp_safe;                     /* AUDIO HEADPHONE SAFE: 0 AUTO (with headphones in), 1 ON, 2 OFF */
     uint8_t key_read;                    /* SYSTEM 3 KEY READ: 0 COMPENSATE, 1 BLANK (base lib/touch.c) */
-    uint8_t rsv8[2];
+    uint8_t spk_bass;                    /* AUDIO 2 BASS LIFT: 0 ON, 1 OFF */
+    uint8_t rsv8[1];
 } prefs_t;
 #define PREFS_V6_SIZE 88u                /* (the preferences before HOME VIEW: they load, with the two at their defaults) */
 _Static_assert(offsetof(prefs_t, home_view) == PREFS_V6_SIZE, "the older preferences end where HOME VIEW starts");
@@ -473,6 +474,8 @@ static void prefs_load(void)
         prefs.seen_build = 0;
     if (n != (int)sizeof prefs || prefs.hp_safe > 2u || prefs.key_read > 1u)
         prefs.hp_safe = prefs.key_read = 0;   /* (from before them, or not theirs: AUTO, COMPENSATE) */
+    if (n != (int)sizeof prefs || prefs.spk_bass > 1u)
+        prefs.spk_bass = 0;              /* (from before it, or not its: ON) */
     for (i = 0; ok && i < NCH; i++)
         ok = prefs.midi_ch[i] <= 16u;
     if (!ok)
@@ -540,9 +543,18 @@ void app_boot(void)
 int nullwave_ble_off(void) { return set.ble_off; }
 
 /* --------------------------------------------- user presets, the FM6 bank --- */
-/* SAVE USER: 32 slots in two flash sectors (16 a sector, 256 bytes each: a magic, the sound, its FM6 patch); the
- * FM6 voice bank (B1..B32) in the sector before them. Written only while stopped */
+/* SAVE USER: 64 slots of 256 bytes each (a magic, the sound, its FM6 patch, its modulation, its name): 1..32 in two
+ * flash sectors of the data area (16 a sector), 33..64 in three sectors of the window above the app area (PLAT_XDATA0,
+ * 15 a sector: bytes 0xF00.. of a sector there stay erased, as the update loader asks of that window); the FM6 voice
+ * bank (B1..B32) in the sector before the first two. Written only while stopped */
+#define NUSER 64u
 #define USER_BASE 0xD8000u
+#define XUSER_BASE 0x93000u              /* (PLAT_XDATA0: the app's area ends at 0x93000) */
+#define XUSER_SECS 3u
+#define XPACK_SEC (XUSER_BASE + XUSER_SECS * 4096u)   /* each slot's pack, 16 bytes a slot (64 x 16), the sector after
+                                          * slots 33..64 (its bytes from 0xF00 erased, as theirs) */
+#define USER_FILE (2u * 4096u + XUSER_SECS * 4096u + 4096u)   /* the "user-presets" file: the slots' five sectors as they
+                                          * are, then the packs' */
 #define FMBANK_BASE 0xD7000u
 #define USER_MAGIC 0x4E575550u           /* "NWUP" */
 #define FMBANK_MAGIC 0x4E574642u         /* "NWFB" */
@@ -555,17 +567,91 @@ typedef struct {
     synth_mod2_t mod2;                   /* LFO 2, slots 5..8 (from before it: 0 or 0xFF, not ok: none) */
 } user_t;
 _Static_assert(sizeof(user_t) <= 256u, "a user preset fits its 256 bytes");
+static uint32_t user_sec(uint32_t i)    /* slot i's sector, and its place in it (user_pos) */
+{
+    return i < 32u ? USER_BASE + (i / 16u) * 4096u : XUSER_BASE + (i - 32u) / 15u * 4096u;
+}
+static uint32_t user_pos(uint32_t i) { return i < 32u ? (i % 16u) * 256u : (i - 32u) % 15u * 256u; }
+static int user_ok(const user_t *u) { return u->magic == USER_MAGIC && synth_sound_ok(&u->snd); }
 static const user_t *user_at(uint32_t i)
 {
-    const uint8_t *d = plat_data(USER_BASE + (i / 16u) * 4096u);
-    const user_t *u = d ? (const user_t *)(const void *)(d + (i % 16u) * 256u) : 0;
-    return u && u->magic == USER_MAGIC && synth_sound_ok(&u->snd) ? u : 0;
+    const uint8_t *d;
+    const user_t *u;
+    if (i >= NUSER)
+        return 0;
+    d = plat_data(user_sec(i));
+    u = d ? (const user_t *)(const void *)(d + user_pos(i)) : 0;
+    return u && user_ok(u) ? u : 0;
 }
-static int user_used(uint32_t i) { return user_at(i % 32u) != 0; }
+static int user_used(uint32_t i) { return user_at(i % NUSER) != 0; }
+/* the pack a slot's sound came from (the editor sends it with a pack's sound): "" none (a sound of the player's own) */
+static int pack_ok(const uint8_t *p)     /* a pack's name: upper case, digits, spaces and - . ', 0-padded */
+{
+    uint32_t k;
+    if (!((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= '0' && p[0] <= '9')))
+        return 0;
+    for (k = 0; k < 16u && p[k]; k++)
+        if (!((p[k] >= 'A' && p[k] <= 'Z') || (p[k] >= '0' && p[k] <= '9') || p[k] == ' ' || p[k] == '-' || p[k] == '.'
+              || p[k] == '\''))
+            return 0;
+    return 1;
+}
+static const char *user_pack(uint32_t i)
+{
+    static char nm[17];
+    const uint8_t *d = plat_data(XPACK_SEC);
+    uint32_t k;
+    nm[0] = 0;
+    if (!d || i >= NUSER || !user_at(i) || !pack_ok(d + i * 16u))
+        return nm;
+    for (k = 0; k < 16u && d[i * 16u + k]; k++)
+        nm[k] = (char)d[i * 16u + k];
+    nm[k] = 0;
+    return nm;
+}
+static int user_pack_write(uint32_t i, const char *pack)   /* slot i's pack set ("" or 0: none) */
+{
+    const uint8_t *d = plat_data(XPACK_SEC);
+    uint32_t k;
+    if (!d || i >= NUSER)
+        return 0;
+    for (k = 0; k < 16u && pack && pack[k]; k++)
+        ;
+    if (!k && (d[i * 16u] == 0xFFu || !pack_ok(d + i * 16u)))
+        return 1;                        /* (none, and none there: no erase) */
+    memcpy(sbuf, d, 4096);
+    memset(sbuf + i * 16u, k ? 0 : 0xFF, 16);
+    if (k)
+        memcpy(sbuf + i * 16u, pack, k);
+    memset(sbuf + 0xF00u, 0xFF, 256);
+    return plat_data_erase(XPACK_SEC) == 0 && plat_data_write(XPACK_SEC, sbuf, 4096) == 0;
+}
+/* the pack the channel's sound came from, while the sound is that one (its name the same) */
+static char ch_pack[NCH][17], ch_pack_of[NCH][SYN_NAME + 1];
+static void ch_pack_set(uint32_t ch, const char *pack)
+{
+    const char *nm = synth_preset_name(ch);
+    uint32_t k;
+    for (k = 0; k < 16u && pack && pack[k]; k++)
+        ch_pack[ch][k] = pack[k];
+    ch_pack[ch][k] = 0;
+    for (k = 0; k < SYN_NAME && nm[k]; k++)
+        ch_pack_of[ch][k] = nm[k];
+    ch_pack_of[ch][k] = 0;
+}
+const char *app_sound_pack(uint32_t ch)   /* the channel's sound's pack, "" none or another sound since */
+{
+    const char *nm = synth_preset_name(ch % NCH);
+    uint32_t k;
+    ch %= NCH;
+    for (k = 0; k < SYN_NAME && nm[k] == ch_pack_of[ch][k] && nm[k]; k++)
+        ;
+    return ch_pack[ch][0] && nm[k] == ch_pack_of[ch][k] ? ch_pack[ch] : "";
+}
 static const char *user_name(uint32_t i)   /* a slot's name, "EMPTY", or "-" (a preset from before names) */
 {
     static char nm[SYN_NAME + 1];
-    const user_t *u = user_at(i % 32u);
+    const user_t *u = user_at(i % NUSER);
     uint32_t k;
     if (!u)
         return "EMPTY";
@@ -578,7 +664,7 @@ static const char *user_name(uint32_t i)   /* a slot's name, "EMPTY", or "-" (a 
 }
 static int user_load(uint32_t i, uint32_t ch)
 {
-    const user_t *u = user_at(i % 32u);
+    const user_t *u = user_at(i % NUSER);
     if (!u)
         return 0;
     memcpy(synth_fm6_own(ch), u->fm6, SYN_FM6_BYTES);
@@ -589,28 +675,42 @@ static int user_load(uint32_t i, uint32_t ch)
         synth_set_name(ch, u->name, SYN_NAME);
     else {
         char t[8] = "USER ";
-        uint32_t s = i % 32u + 1u, k = 5;
+        uint32_t s = i % NUSER + 1u, k = 5;
         if (s >= 10u)
             t[k++] = (char)('0' + s / 10u);
         t[k++] = (char)('0' + s % 10u);
         t[k] = 0;
         synth_set_name(ch, t, 8);
     }
+    ch_pack_set(ch, user_pack(i % NUSER));
     seq_touch();
     return 1;
 }
+static int user_sector_write(uint32_t sec, uint8_t *b)   /* a slots' sector as b has it: each slot a valid preset
+                                          * or erased; above the app area the sector's last 256 bytes erased */
+{
+    uint32_t k, n = sec >= USER_BASE ? 16u : 15u;
+    for (k = 0; k < 16u; k++) {
+        user_t u;                        /* (checked in an aligned copy: b is any buffer, and a word read off its
+                                          * alignment faults on the FM-1, rc2's crash storing USER 1) */
+        memcpy(&u, b + k * 256u, sizeof u);
+        if (k >= n || !user_ok(&u))
+            memset(b + k * 256u, 0xFF, 256);
+    }
+    return plat_data_erase(sec) == 0 && plat_data_write(sec, b, 4096) == 0;
+}
 static int user_write(uint32_t i, const user_t *rec)   /* the slot's sector rewritten with rec (0: emptied) */
 {
-    uint32_t sec = USER_BASE + (i / 16u) * 4096u;
+    uint32_t sec = user_sec(i);
     const uint8_t *d = plat_data(sec);
-    if (seq_playing() || !d)
+    if (seq_playing() || !d || i >= NUSER)
         return 0;
     memcpy(sbuf, d, 4096);
     if (rec)
-        memcpy(sbuf + (i % 16u) * 256u, rec, sizeof *rec);
+        memcpy(sbuf + user_pos(i), rec, sizeof *rec);
     else
-        memset(sbuf + (i % 16u) * 256u, 0xFF, 256);
-    return plat_data_erase(sec) == 0 && plat_data_write(sec, sbuf, 4096) == 0;
+        memset(sbuf + user_pos(i), 0xFF, 256);
+    return user_sector_write(sec, sbuf);
 }
 static int user_save(uint32_t i, uint32_t ch)
 {
@@ -627,9 +727,12 @@ static int user_save(uint32_t i, uint32_t ch)
         for (k = 0; k < SYN_NAME && nm[k]; k++)
             u.name[k] = nm[k];
     }
-    return user_write(i % 32u, &u);
+    if (!user_write(i % NUSER, &u))
+        return 0;
+    user_pack_write(i % NUSER, app_sound_pack(ch));   /* (the sound's pack, if it is one's: kept with it) */
+    return 1;
 }
-static int user_erase(uint32_t i) { return user_write(i % 32u, 0); }
+static int user_erase(uint32_t i) { return user_write(i % NUSER, 0) && user_pack_write(i % NUSER, 0); }
 
 static void fmbank_load(void)            /* the FM6 bank from flash, at the start */
 {
@@ -989,7 +1092,7 @@ static uint32_t ed_transport(uint32_t op, const uint8_t *q, uint32_t bl)
 }
 static int ed_more(uint32_t cmd, const uint8_t *q, uint32_t bl)
 {
-    uint32_t op = bl >= 2u ? q[1] : 0xFFu, k = 3, i, maxv = cmd == ED_STATE ? 3u : cmd == ED_STEPS ? 2u : 1u;
+    uint32_t op = bl >= 2u ? q[1] : 0xFFu, k = 3, i, maxv = cmd == ED_STATE ? 3u : cmd == ED_STEPS || cmd == ED_PRESETS ? 2u : 1u;
     ed_ver = (uint8_t)(bl && q[0] >= 1u && q[0] <= maxv ? q[0] : 1u);
     if (bl < 2u || q[0] < 1u || q[0] > maxv) {
         ed_reply(cmd, ED_BAD, op, 3);
@@ -1141,20 +1244,24 @@ static int ed_more(uint32_t cmd, const uint8_t *q, uint32_t bl)
             }
         } else if (op == 1u) {
             uint32_t first = bl >= 3u ? q[2] : 0u, cnt = bl >= 4u ? q[3] : 16u;
-            if (first >= 32u) {
+            if (first >= NUSER) {
                 ed_reply(cmd, ED_RANGE, op, 3);
                 return 1;
             }
-            cnt = cnt > 16u ? 16u : cnt > 32u - first ? 32u - first : cnt;
+            cnt = cnt > 16u ? 16u : cnt > NUSER - first ? NUSER - first : cnt;
             ed_body[k++] = (uint8_t)first;
             ed_body[k++] = (uint8_t)cnt;
-            for (i = first; i < first + cnt; i++) {   /* each: slot, used, engine, name 16 */
+            for (i = first; i < first + cnt; i++) {   /* each: slot, used, engine, name 16 (version 2: its pack 16) */
                 const user_t *u = user_at(i);
                 ed_body[k++] = (uint8_t)i;
                 ed_body[k++] = (uint8_t)(u != 0);
                 ed_body[k++] = (uint8_t)(u ? u->snd.engine : 0xFFu);
                 ed_name(ed_body + k, u ? user_name(i) : "", 16);
                 k += 16;
+                if (ed_ver >= 2u) {
+                    ed_name(ed_body + k, user_pack(i), 16);
+                    k += 16;
+                }
             }
         } else if (op == 2u) {
             uint32_t ch = bl >= 3u ? q[2] : 0xFFu, kind = bl >= 4u ? q[3] : 0xFFu, e = bl >= 5u ? q[4] : 0xFFu;
@@ -1174,7 +1281,7 @@ static int ed_more(uint32_t cmd, const uint8_t *q, uint32_t bl)
                 }
                 synth_engine(ch, e);
                 synth_preset(ch, idx);
-            } else if (idx >= 32u || !user_load(idx, ch)) {
+            } else if (idx >= NUSER || !user_load(idx, ch)) {
                 ed_reply(cmd, ED_RANGE, op, 3);
                 return 1;
             }
@@ -1269,11 +1376,12 @@ void editor_poll(void)                   /* a computer that sets the FM-1 up: HE
 }
 
 /* FACTORY RESET (SETTINGS SYSTEM, PLAY held 3 s; or the companion's "factory-reset" file): nullwave's own storage
- * erased (the songs with their scenes and names, the user presets, the FM6 bank: 0x97000..0xD9FFF), its settings and
+ * erased (the user presets 33..64 above the app area, the songs with their scenes and names, the user presets 1..32,
+ * the FM6 bank: 0x93000..0xD9FFF), its settings and
  * preferences put back to their defaults, then a restart: the next start is a first start. Never the firmware, the
  * update loader or the bootloader, nor fm1-base's own objects (the panel's calibration, the Bluetooth pairings). A
  * sector a frame, the ring filling, so the screen and USB stay alive */
-#define FR_LO 0x97000u
+#define FR_LO XUSER_BASE               /* (from the user slots 33..64 above the app area, through the songs) */
 #define FR_HI 0xDA000u
 static struct { uint8_t on; uint32_t at; } fr;
 static int factory_busy(void) { return fr.on; }   /* (the editor's writes refused meanwhile) */
@@ -1453,7 +1561,7 @@ int app_expect(const char *what, int *got)
     if (!strncmp(what, "name:", 5) || !strncmp(what, "own:", 4) || (what[0] == 'u' && what[3] == ':')) {
         /* name:X the channel's sound named X; own:X its own name X (a user preset's, "" none); uNN:X slot NN's */
         const char *nm = what[0] == 'n' ? synth_preset_name(set.channel) : what[0] == 'o' ? synth_own_name(set.channel)
-                                        : user_name((uint32_t)((what[1] - '0') * 10 + what[2] - '0' + 31) % 32u);
+                                        : user_name((uint32_t)((what[1] - '0') * 10 + what[2] - '0' + NUSER - 1u) % NUSER);
         const char *w = what + (what[0] == 'n' ? 5 : 4);
         uint32_t k = 0;                  /* ('_' in the script: a space) */
         while (w[k] && nm[k] && (nm[k] == w[k] || (w[k] == '_' && nm[k] == ' ')))
@@ -1676,7 +1784,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "trim_set"))      /* and its flag: the trim given (rsv[1] bit 0) */
         *got = synth_sound(set.channel)->rsv[1] & 1;
     else if (!strncmp(what, "user_unmatched:", 15)) {   /* user slot N as saved before the matched levels (no trim) */
-        uint32_t i = (uint32_t)atoi(what + 15) % 32u;
+        uint32_t i = (uint32_t)atoi(what + 15) % NUSER;
         const user_t *u = user_at(i);
         user_t r;
         *got = 0;
@@ -1763,6 +1871,11 @@ int app_expect(const char *what, int *got)
         synth_host_swguard_off = !atoi(what + 8);
         *got = 0;
     }
+    else if (!strncmp(what, "spkbass:", 8)) {   /* spkbass:N: BASS LIFT 1 ON, 0 OFF (as the knob); answer 0 */
+        prefs.spk_bass = !atoi(what + 8);
+        synth_bass_lift(prefs.spk_bass ? 0 : plat_headphones() == 1 ? 2 : 1);
+        *got = 0;
+    }
     else if (!strncmp(what, "hpsafe:", 7)) {   /* hpsafe:N: HEADPHONE SAFE 0 AUTO, 1 ON, 2 OFF (as the knob); answer 0 */
         prefs.hp_safe = (uint8_t)(atoi(what + 7) % 3);
         synth_hp_safe(prefs.hp_safe == 1u || (prefs.hp_safe == 0u && plat_headphones() == 1));
@@ -1847,7 +1960,7 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "user_load:", 10))   /* loaded on it, */
         *got = user_load((uint32_t)atoi(what + 10), set.channel);
     else if (!strncmp(what, "user_poke:", 10)) {   /* user_poke:N:OFF:VAL: byte OFF of slot N's mod2 set (corrupt) */
-        uint32_t i = (uint32_t)atoi(what + 10) % 32u, off = 0, val = 0;
+        uint32_t i = (uint32_t)atoi(what + 10) % NUSER, off = 0, val = 0;
         const char *c = strchr(what + 10, ':');
         const user_t *u = user_at(i);
         user_t r;
@@ -1863,7 +1976,7 @@ int app_expect(const char *what, int *got)
         }
     }
     else if (!strncmp(what, "user_as_old:", 12)) {   /* or as one saved before LFO 2 (its mod2 bytes erased, 0xFF) */
-        uint32_t i = (uint32_t)atoi(what + 12) % 32u;
+        uint32_t i = (uint32_t)atoi(what + 12) % NUSER;
         const user_t *u = user_at(i);
         user_t r;
         *got = 0;
@@ -2276,16 +2389,26 @@ static int preset_take(const uint8_t *b, uint32_t size, uint32_t ch)   /* a pres
         memcpy(synth_fm6_own(ch), b + at + 1, SYN_FM6_BYTES);
     if (b[8])                            /* (its name: on the screen, kept with it in a user slot) */
         synth_set_name(ch, (const char *)b + 9, b[8]);
+    {                                    /* flags bit 2: the pack it comes from follows (from 1.0): its length (1..16),
+                                          * its name; an older firmware ignores it */
+        uint32_t pp = at + 1u + (b[at] == 1u ? SYN_FM6_BYTES : 0u);
+        char pk[17] = {0};
+        if ((b[6] & 4u) && pp < size && b[pp] && b[pp] <= 16u && pp + 1u + b[pp] <= size
+            && pack_ok((memcpy(pk, b + pp + 1, b[pp]), (const uint8_t *)pk)))
+            ch_pack_set(ch, pk);
+        else
+            ch_pack_set(ch, "");
+    }
     seq_touch();
     if (b[6] & 2u) {                     /* kept in a user slot (while stopped) */
-        if (!user_save(b[7] % 32u, ch)) {
+        if (!user_save(b[7] % NUSER, ch)) {
             app_say("PRESET", "STOP FIRST");
             return 0;
         }
         {
             char t[8] = "USER ";
-            t[5] = (char)('0' + (b[7] % 32u + 1u) / 10u);
-            t[6] = (char)('0' + (b[7] % 32u + 1u) % 10u);
+            t[5] = (char)('0' + (b[7] % NUSER + 1u) / 10u);
+            t[6] = (char)('0' + (b[7] % NUSER + 1u) % 10u);
             t[7] = 0;
             app_say("PRESET SAVED", t);
         }
@@ -2308,15 +2431,26 @@ static const uint8_t *af_raw(uint32_t i, uint32_t *size)   /* a read-only file's
     *size = 0;
     if (i >= AF_SONG && i < AF_SONG + NSONG)
         d = slot_data(i - AF_SONG, size, &ver);
-    else if (i == AF_USERS || i == AF_BANK) {
-        uint32_t k, n = i == AF_USERS ? 8192u : 4096u, used = 0;
-        d = plat_data(i == AF_USERS ? USER_BASE : FMBANK_BASE);
-        for (k = 0; d && k < n && !used; k++)
+    else if (i == AF_USERS) {           /* (its five sectors, not in a row: read through user_file_sec) */
+        uint32_t k, used = 0;
+        for (k = 0; k < NUSER && !used; k++)
+            used = user_at(k) != 0;
+        *size = used ? USER_FILE : 0u;
+        d = plat_data(USER_BASE);
+    } else if (i == AF_BANK) {
+        uint32_t k, used = 0;
+        d = plat_data(FMBANK_BASE);
+        for (k = 0; d && k < 4096u && !used; k++)
             used = d[k] != 0xFFu;
-        *size = used ? n : 0u;
+        *size = used ? 4096u : 0u;
     }
     return d;
 }
+static uint32_t user_file_sec(uint32_t s)   /* the "user-presets" file's sector s (0..4): its flash sector */
+{
+    return s < 2u ? USER_BASE + s * 4096u : XUSER_BASE + (s - 2u) * 4096u;   /* (5: the packs', XPACK_SEC) */
+}
+static uint32_t uf_w;                    /* (a "user-presets" file being written: the bytes in so far) */
 int app_file(uint32_t i, plat_file_info_t *f)
 {
     if (i >= AF_N)
@@ -2341,8 +2475,9 @@ int app_file(uint32_t i, plat_file_info_t *f)
     af_raw(i, &f->size);
     f->name = i == AF_USERS ? "user-presets" : i == AF_BANK ? "fm6-bank" : SONG_FILE[i - AF_SONG];
     f->kind = i == AF_BANK ? PLAT_FK_BANK : i == AF_USERS ? PLAT_FK_PRESET : PLAT_FK_PROJECT;
-    f->flags = PLAT_FF_READ;
-    f->room = i == AF_USERS ? 8192u : i == AF_BANK ? 4096u : SONG_SIZE;
+    f->flags = i == AF_USERS ? PLAT_FF_READ | PLAT_FF_WRITE : PLAT_FF_READ;   /* (the user presets put back from a
+                                          * backup: each slot a valid preset or erased) */
+    f->room = i == AF_USERS ? USER_FILE : i == AF_BANK ? 4096u : SONG_SIZE;
     return 0;
 }
 int app_file_read(uint32_t i, uint32_t off, uint8_t *dst, uint32_t n)
@@ -2358,16 +2493,57 @@ int app_file_read(uint32_t i, uint32_t off, uint8_t *dst, uint32_t n)
     d = af_raw(i, &size);
     if (!d || off + n > size)
         return -1;
+    if (i == AF_USERS) {                 /* (a sector at a time) */
+        while (n) {
+            uint32_t s = off / 4096u, o = off % 4096u, m = 4096u - o < n ? 4096u - o : n;
+            const uint8_t *sd = plat_data(user_file_sec(s));
+            if (!sd)
+                return -1;
+            memcpy(dst, sd + o, m);
+            dst += m;
+            off += m;
+            n -= m;
+        }
+        return 0;
+    }
     memcpy(dst, d + off, n);
     return 0;
 }
 int app_file_begin(uint32_t i, uint32_t size)
 {
     pre_w = 0;
+    uf_w = 0;
+    if (i == AF_USERS)                   /* the user presets, all five sectors: only while stopped */
+        return size == USER_FILE && !seq_playing() && !factory_busy() ? 0 : -1;
     return (i == AF_PRESET && size <= PRESET_MAX) || (i == AF_FACTORY && size <= 32u) ? 0 : -1;
 }
 int app_file_write(uint32_t i, uint32_t off, const uint8_t *src, uint32_t n)
 {
+    if (i == AF_USERS) {                 /* each sector written as it fills (sbuf), its slots checked */
+        if (off != uf_w || off + n > USER_FILE || seq_playing())
+            return -1;
+        while (n) {
+            uint32_t o = uf_w % 4096u, m = 4096u - o < n ? 4096u - o : n;
+            memcpy(sbuf + o, src, m);
+            src += m;
+            n -= m;
+            uf_w += m;
+            if (uf_w % 4096u == 0u) {
+                uint32_t sec = user_file_sec(uf_w / 4096u - 1u);
+                if (sec == XPACK_SEC) {  /* (the packs' sector: each name a pack's or none, the rest erased) */
+                    uint32_t j;
+                    for (j = 0; j < NUSER; j++)
+                        if (!pack_ok(sbuf + j * 16u))
+                            memset(sbuf + j * 16u, 0xFF, 16);
+                    memset(sbuf + NUSER * 16u, 0xFF, 4096u - NUSER * 16u);
+                    if (plat_data_erase(sec) != 0 || plat_data_write(sec, sbuf, 4096) != 0)
+                        return -1;
+                } else if (!user_sector_write(sec, sbuf))
+                    return -1;
+            }
+        }
+        return 0;
+    }
     if ((i != AF_PRESET && i != AF_FACTORY) || off != pre_w || off + n > PRESET_MAX)
         return -1;
     memcpy(pre_in + off, src, n);
@@ -2377,6 +2553,8 @@ int app_file_write(uint32_t i, uint32_t off, const uint8_t *src, uint32_t n)
 int app_file_commit(uint32_t i, uint32_t size, uint32_t crc)
 {
     (void)crc;                           /* (the platform checked it) */
+    if (i == AF_USERS)
+        return size == USER_FILE && uf_w == USER_FILE ? 0 : -1;
     if (size != pre_w)
         return -1;
     if (i == AF_FACTORY) {               /* (the words exactly: nothing else erases anything) */

@@ -66,7 +66,7 @@ def main():
     subprocess.run(["cc", "-O2", "-o", str(FEAT), str(ROOT / "tests" / "audio_features.c"), "-lm"], check=True)
     note = ["key 7 down 110", "wait 50", "wav {}.wav", "wait 1500", "wavstop", "key 7 up", "wait 1500"]
     base = ["expect lfo_preset:2 0", "wait 100"]   # (LFO 1 to WOBBLE, as its PRESET does)
-    lines = ["wait 1800", "expect swguard:0 0"] + CHANNEL + LFO + base + ["wait 200", "expect lfo_curve >-1"]
+    lines = ["wait 1800", "expect swguard:0 0", "expect spkbass:0 0"] + CHANNEL + LFO + base + ["wait 200", "expect lfo_curve >-1"]
     lines += [x.format("base") for x in note] + base + [x.format("base2") for x in note]
     for i, (what, page, knob, turn) in enumerate(TWEAKS):
         lines += base + page + [f"turn {knob} {turn}", "wait 300", "expect lfo_curve >-1", "expect graph 3"]

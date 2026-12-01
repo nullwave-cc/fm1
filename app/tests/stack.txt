@@ -11,7 +11,7 @@ press OCT-
 tap GLO
 release OCT-
 wait 100
-turn SELECT 7
+turn SELECT 8
 wait 100
 expect page 75
 shot settings-system3.png

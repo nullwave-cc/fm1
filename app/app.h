@@ -50,12 +50,13 @@ int app_file_delete(uint32_t i);
  * before XXXX; another FM-1 scanning keeps 16 of a name: "nullwave FM-1 A1") */
 #define BLE_DEVICE_NAME "nullwave FM-1"
 #define BLE_NAME_SEP " "
-#define APP_COMPANION_EXTRAS "editor=nullwave/3;editor_mod=4;editor_cmds=70:3,71:2,72:1,73:1,74:1,75:1,76:1,77:1"
+#define APP_COMPANION_EXTRAS "editor=nullwave/3;editor_mod=4;editor_cmds=70:3,71:2,72:1,73:2,74:1,75:1,76:1,77:1;user_slots=64"
                                          /* editor=nullwave/3: the views 0x70..0x73 with the follow 0x74..0x76; it goes
                                           * up only for a change an older editor would misread. editor_mod=2: the
                                           * modulation's additions to 0x62 (LFO 2, eight slots with VIA, the curves:
                                           * new ids an older editor lists as it finds them); 3: motion (0x71 op 3, 4); 4: OCT, SEMI, FINE (0x62); editor_cmds: each command
-                                          * (70:3, STATE version 3: MUTE and SOLO, ops 7 and 8)
+                                          * (70:3, STATE version 3: MUTE and SOLO, ops 7 and 8); user_slots: the
+                                          * user preset slots (64 from 1.0; none said: 32)
                                           * with its version (docs/EDITOR-PROTOCOL.md) */
 #define APP_USB_CMD                      /* app_usb_cmd: 0x74 FOCUS from the editor (the update's framing) */
 void app_usb_cmd(const uint8_t *d, uint32_t n);

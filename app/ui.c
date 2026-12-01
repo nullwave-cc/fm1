@@ -21,7 +21,7 @@ enum { PG_HOME, PG_ENV, PG_FX, PG_FILTER, PG_DELAY, PG_REVERB, PG_KEY, PG_KEY2, 
        PG_FM_OP, PG_FM_ENV, PG_FM_OP2, PG_LANES, PG_LANES2, PG_ARP, PG_ARP2, PG_TEXTURE, PG_TEXTURE2,
        PG_PRESETS, PG_USER, PG_TOOLS, PG_M_AUDIO, PG_M_SEQ, PG_NOTES, PG_DGRID, PG_PITCH,
        PG_NAME, PG_M_SCREEN2, PG_ENV2, PG_MOD1, PG_MOD2, PG_MOD3, PG_MOD4, PG_M_SYSTEM2, PG_EDITOR,
-       PG_LFOX, PG_LFOB, PG_LFOB2, PG_LFOB3, PG_MOD5, PG_MOD6, PG_MOD7, PG_MOD8, PG_ENV2X, PG_M_SYSTEM3, PG_MOTION, PG_LFOP, PG_LFOBP, NPG };   /* LFO 1's more, LFO 2,
+       PG_LFOX, PG_LFOB, PG_LFOB2, PG_LFOB3, PG_MOD5, PG_MOD6, PG_MOD7, PG_MOD8, PG_ENV2X, PG_M_SYSTEM3, PG_MOTION, PG_LFOP, PG_LFOBP, PG_M_AUDIO2, NPG };   /* LFO 1's more, LFO 2,
                                                                                                 * slots 5..8, ENV 2's */   /* ENV 2, the mod slots */   /* NAME: SHIFT + SAVE, the channel's name */                        /* HOME held: the menu */
 /* the page groups that are no button's own: nullwave's settings, the menu */
 enum { G_CONF = NB, G_MENU, G_LFOADV, NGROUP };   /* G_LFOADV: the LFOs' ADVANCED pages (LFO held + SELECT) */
@@ -55,7 +55,7 @@ enum {
     KN_NSEL, KN_NPITCH, KN_NMOVE, KN_NLEN, KN_DLANE, KN_DSTEP, KN_DHIT, KN_DVEL,
     KN_NMCUR, KN_NMCHR, KN_NMPRE, KN_NMCLR,
     KN_HOMEVIEW, KN_AUTOLOOP, KN_FACTORY, KN_BATT, KN_ED0, KN_ED1, KN_ED2, KN_ED3, KN_EDENTER,
-    KN_STALL, KN_PEAK, KN_HPSAFE, KN_KEYREAD,
+    KN_STALL, KN_PEAK, KN_HPSAFE, KN_KEYREAD, KN_SPKBASS,
     KN_L1TO, KN_L1AMT, KN_L2TO, KN_L2AMT, KN_L1STYLE, KN_L1SPEED, KN_L2STYLE, KN_L2SPEED,
     KN_MOLANE, KN_MOON, KN_MOGLIDE, KN_MOCLEAR,   /* SEQ > MOTION: the pattern's recorded knob moves */   /* LFO, LFO 2: where it goes and how far, on its own page */                   /* SETTINGS SYSTEM 2: the diagnostics (app.c dg) */             /* SETTINGS SCREEN 2: MAIN's view at power-on; REC shows LOOP */   /* NAME: the cursor, its character, a ready name, clear */
     KN_N
@@ -71,7 +71,7 @@ static const char *const PAGE_TITLE[NPG] = {"MAIN", "ENV", "FX", "FILTER", "DELA
                                             "TOOLS", "AUDIO", "SEQ", "NOTES", "DRUMS", "PITCH", "NAME", "SCREEN 2", "ENV 2", "MOD 1", "MOD 2", "MOD 3", "MOD 4", "SYSTEM 2", "EDITOR",
                                             "LFO MORE", "LFO 2", "LFO 2 SHAPE", "LFO 2 MORE", "MOD 5", "MOD 6", "MOD 7",
                                             "MOD 8", "ENV 2 MORE", "SYSTEM 3", "MOTION",
-                                            "LFO VOICE", "LFO 2 VOICE"};
+                                            "LFO VOICE", "LFO 2 VOICE", "AUDIO 2"};
 static const uint16_t PAGE_KN[NPG][4] = {
     [PG_HOME] = {KN_SWING, KN_LEVEL, KN_BARS, KN_SP + SP_PAN},
     [PG_ENV] = {KN_SP + SP_ATK, KN_SP + SP_DEC, KN_SP + SP_SUS, KN_SP + SP_REL},
@@ -109,6 +109,7 @@ static const uint16_t PAGE_KN[NPG][4] = {
     [PG_USER] = {KN_USLOT, KN_ULOAD, KN_UERASE, KN_USAVE},
     [PG_TOOLS] = {KN_CLRSQ, KN_INIT, KN_NONE, KN_NEW},
     [PG_M_AUDIO] = {KN_LOWCUT, KN_USBA, KN_RESO, KN_HPSAFE},
+    [PG_M_AUDIO2] = {KN_SPKBASS, KN_NONE, KN_NONE, KN_NONE},   /* BASS LIFT */
     [PG_M_SEQ] = {KN_STEPADV, KN_DRPREV, KN_LAUNCH, KN_RREPL},
     [PG_NOTES] = {KN_NSEL, KN_NPITCH, KN_NMOVE, KN_NLEN},
     [PG_DGRID] = {KN_DLANE, KN_DSTEP, KN_DHIT, KN_DVEL},
@@ -173,7 +174,7 @@ static const int8_t GROUP[NGROUP][GMAX] = {
     [G_CONF] = {-1},
     /* SETTINGS (HOME held, SHIFT + GLO): the FM-1's own, each once, in groups of pages */
     /* (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM, then MIDI, KEYS, BLUETOOTH) */
-    [G_MENU] = {PG_M_SCREEN, PG_M_SCREEN2, PG_M_LIGHTS, PG_M_AUDIO, PG_M_SEQ, PG_M_SYSTEM, PG_M_SYSTEM2, PG_M_SYSTEM3, PG_MIDI, PG_MIDI56, PG_MIDI2, PG_MIDI3,
+    [G_MENU] = {PG_M_SCREEN, PG_M_SCREEN2, PG_M_LIGHTS, PG_M_AUDIO, PG_M_AUDIO2, PG_M_SEQ, PG_M_SYSTEM, PG_M_SYSTEM2, PG_M_SYSTEM3, PG_MIDI, PG_MIDI56, PG_MIDI2, PG_MIDI3,
                 PG_C_KEYS, PG_C_BT, -1},
 };
 static const char *set_group(uint32_t pg)   /* a SETTINGS page's group */
@@ -182,7 +183,7 @@ static const char *set_group(uint32_t pg)   /* a SETTINGS page's group */
     case PG_C_KEYS: return "KEYS";
     case PG_M_SCREEN: case PG_M_SCREEN2: return "SCREEN";
     case PG_M_LIGHTS: return "LIGHTS";
-    case PG_M_AUDIO: return "AUDIO";
+    case PG_M_AUDIO: case PG_M_AUDIO2: return "AUDIO";
     case PG_MIDI: case PG_MIDI56: case PG_MIDI2: case PG_MIDI3: return "MIDI";
     case PG_C_BT: return "BLUETOOTH";
     case PG_M_SEQ: return "SEQ";
@@ -866,7 +867,7 @@ static const char *kn_label(uint32_t id)
         [KN_ULOAD] = "LOAD", [KN_UERASE] = "ERASE", [KN_USAVE] = "SAVE", [KN_CLRSQ] = "CLRSQ", [KN_INIT] = "INIT",
         [KN_NMCUR] = "CURSOR", [KN_NMCHR] = "CHAR", [KN_NMPRE] = "NAME", [KN_NMCLR] = "CLEAR",
         [KN_HOMEVIEW] = "HOME", [KN_AUTOLOOP] = "AUTOLP", [KN_FACTORY] = "RESET", [KN_BATT] = "BATTERY", [KN_EDENTER] = "EDITOR",
-        [KN_STALL] = "STALL", [KN_PEAK] = "PEAK", [KN_HPSAFE] = "HP SAFE", [KN_KEYREAD] = "KEY READ", [KN_L1TO] = "DEST", [KN_L1AMT] = "DEPTH",
+        [KN_STALL] = "STALL", [KN_PEAK] = "PEAK", [KN_HPSAFE] = "HP SAFE", [KN_KEYREAD] = "KEY READ", [KN_SPKBASS] = "BASS", [KN_L1TO] = "DEST", [KN_L1AMT] = "DEPTH",
         [KN_L2TO] = "DEST", [KN_L2AMT] = "DEPTH", [KN_L1STYLE] = "PRESET", [KN_L1SPEED] = "RATE",
         [KN_L2STYLE] = "PRESET", [KN_L2SPEED] = "RATE",
         [KN_MOLANE] = "LANE", [KN_MOON] = "ON", [KN_MOGLIDE] = "GLIDE", [KN_MOCLEAR] = "CLEAR",
@@ -1491,7 +1492,7 @@ static uint32_t kn_value(uint32_t id, char *out)
         }
         case KN_SCALEKEYS: v = prefs.scale_keys; on_off(v, out); break;
         case KN_AUTOSAVE: v = prefs.autosave; on_off(v, out); break;
-        case KN_ABOUT: copy_text(out, APP_VERSION, 8); return 0;
+        case KN_ABOUT: copy_text(out, APP_VERSION, 16); return 0;   /* (the whole version: 1.0.0-rc5) */
         case KN_GSWING: v = song.swing; hi = 100; int_text(v, out); break;
         case KN_STRUM: v = song.strum; lo = -60; hi = 60; if (v) signed_text(v, out); else copy_text(out, "OFF", 8); break;
         case KN_VLEAD: v = song.vlead; on_off(v, out); break;
@@ -1528,7 +1529,7 @@ static uint32_t kn_value(uint32_t id, char *out)
         case KN_PRE_ENGINE: v = synth_sound(ch)->engine; hi = (int32_t)synth_nengines() - 1;
             copy_text(out, synth_engine_name((uint32_t)v), 8); break;
         case KN_PRE_FAV: v = ui_is_fav(ch); copy_text(out, v ? "FAV" : "-", 8); break;
-        case KN_USLOT: v = ui.uslot; hi = 31; int_text(v + 1, out);
+        case KN_USLOT: v = ui.uslot; hi = NUSER - 1u; int_text(v + 1, out);
             if (!user_used(ui.uslot)) text_cat(out, " -");
             break;
         case KN_ULOAD: case KN_UERASE: case KN_USAVE: case KN_CLRSQ: case KN_INIT: copy_text(out, "GO", 8); return 0;
@@ -1551,6 +1552,7 @@ static uint32_t kn_value(uint32_t id, char *out)
             copy_text(out, v ? NAME_READY[v - 1] : "-", 8); break;
         case KN_NMCLR: copy_text(out, "GO", 8); return 0;
         case KN_LOWCUT: v = prefs.lowcut; on_off(v, out); break;
+        case KN_SPKBASS: v = !prefs.spk_bass; on_off(v, out); break;
         case KN_USBA: v = prefs.usb_full; copy_text(out, v ? "FULL" : "MASTER", 8); break;
         case KN_STEPADV: v = prefs.step_adv; on_off(v, out); break;
         case KN_DRPREV: v = prefs.drum_prev; on_off(v, out); break;
@@ -1658,16 +1660,26 @@ static void ui_fav(uint32_t ch, int on)
     app_say("FAV", on ? "ADDED" : "OFF");
 }
 static int8_t user_cur[NCH] = {-1, -1, -1, -1, -1, -1};   /* the user preset a channel plays, -1 a factory sound */
+static void say_sound_pack(uint32_t ch)   /* the engine, the sound, and the pack it came from (if one's) */
+{
+    static char ln[40];
+    copy_text(ln, synth_preset_name(ch), sizeof ln);
+    if (app_sound_pack(ch)[0]) {
+        text_cat(ln, " - ");
+        text_cat(ln, app_sound_pack(ch));
+    }
+    app_say(synth_engine_name(synth_sound(ch)->engine), ln);
+}
 static void presets_step(uint32_t ch, int32_t d)   /* PRESETS: the next sound in that order */
 {
-    uint32_t n = synth_nsounds(), total = n + 32u, pos, i, k, list[128 + 32], cnt = 0;
+    uint32_t n = synth_nsounds(), total = n + NUSER, pos, i, k, list[128 + NUSER], cnt = 0;
     for (i = 0; i < n && i < 128u; i++)          /* the list: favourites, the rest, the user presets used */
         if (prefs.fav[i / 8u] >> (i % 8u) & 1u)
             list[cnt++] = i;
     for (i = 0; i < n; i++)
         if (i >= 128u || !(prefs.fav[i / 8u] >> (i % 8u) & 1u))
             list[cnt++] = i;
-    for (i = 0; i < 32u; i++)
+    for (i = 0; i < NUSER; i++)
         if (user_used(i))
             list[cnt++] = n + i;
     (void)total;
@@ -2181,12 +2193,20 @@ static void kn_turn(uint32_t id, int32_t e)
     case KN_USLOT: {                     /* (the slot's name said as it turns) */
         char t[8] = "USER ";
         uint32_t k = 5;
-        ui.uslot = (uint8_t)clamp(ui.uslot + s, 0, 31);
+        ui.uslot = (uint8_t)clamp(ui.uslot + s, 0, (int32_t)NUSER - 1);
         if (ui.uslot >= 9u)
             t[k++] = (char)('0' + (ui.uslot + 1u) / 10u);
         t[k++] = (char)('0' + (ui.uslot + 1u) % 10u);
         t[k] = 0;
-        app_say(t, user_name(ui.uslot));
+        {
+            static char ln[36];
+            copy_text(ln, user_name(ui.uslot), sizeof ln);
+            if (user_pack(ui.uslot)[0]) {   /* (and its pack: CARAVAN - OCHRE) */
+                text_cat(ln, " - ");
+                text_cat(ln, user_pack(ui.uslot));
+            }
+            app_say(t, ln);
+        }
         break;
     }
     case KN_ULOAD:
@@ -2219,6 +2239,12 @@ static void kn_turn(uint32_t id, int32_t e)
         }
         break;
     case KN_LOWCUT: prefs.lowcut = s > 0; app_mark(); break;
+    case KN_SPKBASS:
+        prefs.spk_bass = s < 0;
+        app_mark();
+        app_say("BASS LIFT", prefs.spk_bass ? "OFF" : "ON: LOW NOTES LIFTED");
+        ui.msg_until = plat_ms() + 3000u;
+        break;
     case KN_USBA: prefs.usb_full = s > 0; app_mark(); break;
     case KN_STEPADV: prefs.step_adv = s > 0; app_mark(); break;
     case KN_DRPREV: prefs.drum_prev = s > 0; app_mark(); break;
@@ -4019,7 +4045,7 @@ static void encoders_input(void)
         } else if (k == EN_PRESET) {         /* its sound: favourites, every engine's, the user presets */
             presets_step(ch, e);
             dirty();
-            app_say(synth_engine_name(synth_sound(ch)->engine), synth_preset_name(ch));
+            say_sound_pack(ch);
             if (synth_is_kit(ch) && drum_lane_of(ui.entry[ch]) < 0)
                 ui.entry[ch] = 36;
             else if (maps_keys(ch) && !synth_is_kit(ch) && (ui.entry[ch] < 36u || ui.entry[ch] > 51u))
@@ -4396,6 +4422,8 @@ static void draw_play_head(uint32_t now)
     cv_text(14, at_mid(&FONT_B, 12), &FONT_B, n, c);
     x = text_fit(28, at_mid(&FONT_B, 12), &FONT_B, chan_name(ch), TC(FG), 80);
     x = text_fit(x + 8, at_mid(&FONT_T, 12), &FONT_T, synth_preset_name(ch), TC(SUB), 168 - x);
+    if (app_sound_pack(ch)[0] && x + 8 < 160)   /* (the pack the sound came from, after it, dim) */
+        x = text_fit(x + 6, at_mid(&FONT_T, 12), &FONT_T, app_sound_pack(ch), TC(DIM), 168 - (x + 6));
     if (synth_sound(ch)->arp_hold || seq_drones(ch)) {   /* (HOLD on, or drones sounding: said) */
         const char *bd = seq_drones(ch) ? "DRONE" : "HOLD";
         int32_t bw = text_w(&FONT_T, bd) + 6;
@@ -4682,6 +4710,7 @@ static const char *set_label(uint32_t id)   /* a setting's name in full, as the 
     case KN_LIGHTS: return "BUTTON LIGHTS";
     case KN_SCALEKEYS: return "SCALE ON KEYS";
     case KN_LOWCUT: return "SPEAKER LOWCUT";
+    case KN_SPKBASS: return "BASS LIFT";
     case KN_USBA: return "USB AUDIO";
     case KN_RESO: return "FILTER RESO";
     case KN_IN: return "MIDI IN";
@@ -5411,6 +5440,7 @@ void app_frame(void)
         ui.copy_mode = 0;
     }
     synth_lowcut(prefs.lowcut && plat_headphones() != 1);   /* (the speaker only: headphones in, the lows stay) */
+    synth_bass_lift(prefs.spk_bass ? 0 : plat_headphones() == 1 ? 2 : 1);   /* BASS LIFT: the speaker's way or headphones' */
     synth_hp_safe(prefs.hp_safe == 1u || (prefs.hp_safe == 0u && plat_headphones() == 1));   /* HEADPHONE SAFE */
     plat_usb_audio_full(prefs.usb_full);
     sysex_poll();

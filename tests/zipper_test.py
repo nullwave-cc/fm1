@@ -53,8 +53,9 @@ def frames_db(path, start_ms, n=64):
 
 
 def run(lines, d, name):
-    """a script's run; the dmax and hr values its expects read, in order"""
-    (Path(d) / f"{name}.txt").write_text("\n".join(["wait 1800"] + lines) + "\n")
+    """a script's run; the dmax and hr values its expects read, in order (the sound dry: its DLY and REV sends 0, so the
+    highs measured are the filter's, not a reverb's tail)"""
+    (Path(d) / f"{name}.txt").write_text("\n".join(["wait 1800", "expect spkbass:0 0", "expect sethr:18=0 0", "expect sethr:19=0 0"] + lines) + "\n")
     r = subprocess.run([str(HOST), str(Path(d) / f"{name}.txt"), d], capture_output=True, text=True)
     if r.returncode:
         print(r.stdout[-2000:])

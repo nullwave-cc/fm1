@@ -263,6 +263,9 @@ def main():
         check("PRESETS: an engine past the last: out of range", req(0x73, bytes([1, 0, 40]))[1] == 3)
         us = req(0x73, bytes([1, 1, 0, 16]))
         check("PRESETS: user slots 1-16, empty", us[3:5] == bytes([0, 16]) and us[6] == 0 and len(us) == 5 + 16 * 19)
+        us2 = req(0x73, bytes([2, 1, 48, 16]))
+        check("PRESETS version 2: user slots 49-64, each with its pack (none: 16 zeros)",
+              us2[:5] == bytes([2, 0, 1, 48, 16]) and len(us2) == 5 + 16 * 35 and us2[5 + 19:5 + 35] == bytes(16))
         ld = req(0x73, bytes([1, 2, 0, 0, 1, 2]))
         check("PRESETS: FM6's third (FM BASS) on channel 1", ld[:3] == bytes([1, 0, 2]) and ld[3:6] == bytes([0, 1, 2])
               and ld[6:13] == b"FM BASS")

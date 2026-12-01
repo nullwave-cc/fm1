@@ -505,7 +505,7 @@ ARP MODE: OFF, UP, DN, UPDN, RND, ORD, REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, TH
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|---|
 | PRESETS | SOUND | ENGINE | FAV | |
-| USER | SLOT 1–32 | LOAD | ERASE | SAVE |
+| USER | SLOT 1–64 | LOAD | ERASE | SAVE |
 | SONG | SONG A–H | LOAD | SAVE | NEW |
 | SCENE | SCENE | CHANNEL | PATTERN | SOUND |
 | **◆** CHAIN | STEP | SCENE | BARS | REPEAT |
@@ -525,6 +525,7 @@ Sostén HOME (o SHIFT + GLO). Los ajustes se guardan solos.
 | SCREEN 2 | HOME VIEW PLAY / LOOP | AUTO LOOP ON / OFF | | |
 | LIGHTS | BUTTON LIGHTS OFF / LOW / HIGH | SCALE ON KEYS | | |
 | AUDIO | SPEAKER LOWCUT | USB AUDIO MASTER / FULL | FILTER RESO | **◆** HP SAFE (HEADPHONE SAFE) AUTO / ON / OFF |
+| AUDIO 2 | **◆** BASS (BASS LIFT) ON / OFF | | | |
 | SEQ | STEP ADVANCE | DRUM PREVIEW | SCENE LAUNCH BAR / LOOP / NOW | REC MODE |
 | SYSTEM | VERSION | AUTOSAVE | CPU | BATTERY |
 | SYSTEM 2 | FACTORY RESET | EDITOR | STALL (STALLS) | PEAK (RENDER PEAK) |
@@ -539,7 +540,11 @@ Sostén HOME (o SHIFT + GLO). Los ajustes se guardan solos.
 > BATTERY es una estimación a partir del voltaje, en pasos de 5 %, con un margen de unos 15 %; USB o CHARGING con
 > corriente conectada. CPU muestra la carga del motor de sonido. STALL y PEAK cuentan los atascos desde el último
 > reinicio (gira PEAK para borrarlos): envíalos con un reporte. KEY READ COMP mantiene encendidas las luces de una tecla
-> sostenida mientras se lee; BLANK es la forma anterior.
+> sostenida mientras se lee; BLANK es la forma anterior. BASS LIFT (activado de fábrica)
+> evita que las notas graves se pierdan. El oído oye una nota grave más baja que una aguda al mismo nivel, y el altavoz no
+> puede tocar los tonos más bajos. En el altavoz añade los armónicos de la nota grave para que se oiga; con audífonos
+> sube un poco los graves, más en la parte baja del teclado. Los sonidos que ya tienen muchos armónicos propios quedan
+> casi igual.
 
 ## Instrumentos
 
@@ -710,7 +715,7 @@ Con el [editor de nullwave](https://nullwave.cc/fm1/editor/) abierto y el FM-1 p
 - **Canciones:** SAVE dos veces. SAVE → SONG: LOAD, SAVE, NEW (cada uno girado dos veces). El FM-1 abre la última
   canción que usaste.
 - **AUTOSAVE** (activo): guarda 3 s después de detener, cuando ya no suena nada.
-- **Sonidos:** SAVE → USER, 32 espacios con sus nombres. FAV pone un sonido al principio de PRESETS.
+- **Sonidos:** SAVE → USER, 64 espacios con sus nombres, cada ajuste del sonido guardado (su modulación, los dos LFO, su patch FM6). El respaldo del editor tiene los 64 y los devuelve. Un sonido enviado desde un pack de sonidos guarda el nombre del pack: PLAY lo muestra después del nombre del sonido (CARAVAN OCHRE), y SAVE → USER y PRESETS lo dicen al llegar a él. FAV pone un sonido al principio de PRESETS.
 - **Respaldo:** "Download a backup" en el instalador guarda canciones, sonidos, el banco FM6 y los ajustes.
   `SONG FULL`: la canción es demasiado grande para su espacio.
 
@@ -870,4 +875,4 @@ Sostén REC al encender y reinstala, o vuelve al firmware original (Instalar y v
 
 ## Todavía no
 
-Samples propios, restaurar un respaldo desde la computadora, más kits, ligaduras y slides en los pasos.
+Samples propios, más kits, ligaduras y slides en los pasos.

@@ -43,8 +43,11 @@ def steps(path):
     held = d2[int(1.0 * 44100):int(4.0 * 44100)]   # (after the attack and its fall, before the release)
     if not held:
         return 0.0, 0.0
-    ref = sorted(held)[int(len(held) * 0.999)]   # (the sound's own sharpest, a thousandth of the time: a pulse's edges,
-                                                 # a sync's resets, every cycle; a click is rarer and bigger)
+    first = held[:44100]
+    ref = sorted(first)[int(len(first) * 0.999)]   # (the sound's own sharpest, a thousandth of the time: a pulse's edges,
+                                                 # a sync's resets, every cycle; a click is rarer and bigger; over the
+                                                 # held part's first second, where a falling pluck is still as loud as
+                                                 # where the window starts)
     if ref < 2.0:
         return 0.0, 0.0
     worst = max(held)
@@ -91,7 +94,9 @@ def main():
                 if run == 0 and k + 32 < len(x) and abs(x[k]) > 64 and all(v == 0 for v in x[k + 1:k + 33]):
                     steps0 += 1              # (from a level straight to silence)
                 run = 0
-            flat = sum(1 for k in range(2, len(x)) if x[k] == x[k - 1] == x[k - 2] and abs(x[k]) > 12000)
+            flat = sum(1 for k in range(3, len(x)) if x[k] == x[k - 1] == x[k - 2] and abs(x[k]) > 12000
+                       and abs(x[k - 2] - x[k - 3]) > 64)   # (cut flat: come at fast; a slow low note's own round top,
+                                          # BASS LIFT's on a kick, can hold a sample or two)
             if steps0:
                 bad_end.append(f"{L.NAMES[e]} {nm} ({steps0})")
             if flat:
