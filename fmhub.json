@@ -9,5 +9,6 @@
   "cheat": "https://nullwave.cc/fm1/quick-start/",
   "image": "app/docs/img/hub-card.png",
   "color": "#E5202E",
-  "sounds": "CC0: Versilian Studios VSCO-2 Community Edition and VCSL (piano, flute, sax); the rest synthesised"
+  "sounds": "CC0: Versilian Studios VSCO-2 Community Edition and VCSL (piano, flute, sax); the rest synthesised",
+  "verify": "hub-453aea10"
 }
