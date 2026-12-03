@@ -558,7 +558,7 @@ A new song starts with:
 |---|---|---|---|---|---|---|
 | Engine, sound | ANALOG, SAW LEAD | FM6, TINE EP | SAMPLE, PIANO | WHEEL, FULL ORGAN | PHASE, BRASS | DRUM, DRUM KIT (named DRUMS) |
 
-**Voices.** Up to 6 notes a channel (FM6, SUPER, VOICE 4; SAMPLE, GRAIN, PHYS 3; MONO and LEG 1), 16 in all. A note
+**Voices.** Up to 6 notes a channel (FM6, SUPER, VOICE 4; SAMPLE, GRAIN, PHYS 3; MONO and LEG 1), 8 in all (DRUM and SLICE hits apart). A note
 past that takes the oldest's place, never one you hold.
 
 **DRUM keys** (any octave; F3–B3 as F4–B4):

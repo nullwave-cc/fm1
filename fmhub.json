@@ -1,5 +1,5 @@
 {
-  "what": "A six-channel groovebox for the FM-1: every channel a synth or a drum kit, with FM, analog, physical and grain engines, patterns and loop recording, scenes launched live, songs, and scales and chords on the keys.",
+  "what": "Six equal channels, no fixed drum track: two kits, six synths or any mix. Every channel loops its own 1 to 8 bars, so phrases and polyrhythms layer freely. Launch scenes live and chain them into songs. Every sound level-matched; sounds, songs and full backups in the browser editor.",
   "author": "nullwave",
   "kinds": [
     "groove"

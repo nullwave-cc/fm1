@@ -571,7 +571,7 @@ Una canción nueva empieza con:
 |---|---|---|---|---|---|---|
 | Motor, sonido | ANALOG, SAW LEAD | FM6, TINE EP | SAMPLE, PIANO | WHEEL, FULL ORGAN | PHASE, BRASS | DRUM, DRUM KIT (llamado DRUMS) |
 
-**Voces.** Hasta 6 notas por canal (FM6, SUPER, VOICE 4; SAMPLE, GRAIN, PHYS 3; MONO y LEG 1), 16 en total. Una nota
+**Voces.** Hasta 6 notas por canal (FM6, SUPER, VOICE 4; SAMPLE, GRAIN, PHYS 3; MONO y LEG 1), 8 en total (los golpes de DRUM y SLICE aparte). Una nota
 de más toma el lugar de la más vieja, nunca el de una que sostienes.
 
 **Teclas de DRUM** (cualquier octava; F3–B3 como F4–B4):

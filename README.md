@@ -7,8 +7,9 @@
 
 # nullwave for the FM-1
 
-A groovebox firmware for the M-VAVE FM-1, with six equal channels. Any channel can be a synth, a drum kit or a
-sampler, and all six share one pool of voices, so there is no fixed drum track.
+A groovebox firmware for the M-VAVE FM-1 where no channel is fixed. Any of the six can be a synth, a drum kit or a
+sampler, so you can run two kits or six synths, and each one loops its own length, from 1 to 8 bars. Build scenes from
+them and launch them live, then chain the scenes into songs.
 
 **Version 1.0.0**, the current release. It is tested on real FM-1 units, not only in the emulator. Install it from the browser at
 [nullwave.cc/fm1/installer](https://nullwave.cc/fm1/installer/), then follow the
@@ -29,12 +30,12 @@ the 0.1.x releases before 1.0 were betas.
 
 - Six equal channels, each a synth, a drum kit or a sampler, with its own patterns (1 to 8 bars, its own step size),
   MIDI channel, level, pan and sends. All six share a pool of eight voices; DRUM and SLICE hits apart.
+- Loop recording from the keys, step editing, recorded knob moves, scenes launched live, songs chained from them.
 - Fourteen instruments: ANALOG, FM6 (six operators, 32 algorithms), PHASE, LOFI, TRIO, WHEEL, NOISE, SUPER (supersaw
   stacks), SAMPLE, SLICE, GRAIN, VOICE (formants), PHYS (physical models) and DRUM.
 - Two envelopes, two LFOs (each MONO or per note) and eight mod slots on every channel.
 - 64 user sound slots, each keeping every setting of its sound (its modulation, both LFOs, its FM6 patch, its
   name); the editor backs all of them up and puts them back.
-- Loop recording from the keys, step editing, recorded knob moves, scenes launched live, songs chained from them.
 - Delay, reverb and chorus sends, drive, fold, crush and an insert per channel, DUCK (sidechain) and punch-in effects
   on the master.
 - Scales and chords on the keys, the keys lit by the scale.
